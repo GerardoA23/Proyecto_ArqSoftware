@@ -1,0 +1,167 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: core-api
+  
+  # PostgreSQL Configuration
+  datasource:
+    url: jdbc:postgresql://localhost:5432/proyecto_db
+    username: admin
+    password: admin123
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        '[format_sql]': true
+  
+  # Flyway Configuration
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  
+  # MongoDB Configuration
+  data:
+    mongodb:
+      uri: mongodb://admin:admin123@localhost:27017/proyecto_metadata?authSource=admin
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 60000ms
+  
+  cache:
+    type: none
+  
+  # Spring Security OAuth2 Resource Server
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:18080/realms/espearqsoftware-realm
+          jwk-set-uri: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/certs
+
+# Eureka Configuration
+eureka:
+  client:
+    enabled: false
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+# JWT Configuration (Legacy - keeping for backward compatibility)
+jwt:
+  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+  expiration-ms: 86400000
+  issuer: ProyectoEspeArqSoftware
+
+# MinIO Configuration
+minio:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin123
+  bucket-name: proyecto-bucket
+
+# Keycloak Configuration
+keycloak:
+  realm: espearqsoftware-realm
+  
+  # Admin Client Configuration (for user management)
+  admin:
+    server-url: http://localhost:18080
+    realm: master
+    client-id: admin-cli
+    username: admin
+    password: admin123
+  
+  # Authentication Client Configuration (for login/logout)
+  auth:
+    server-url: http://localhost:18080
+    realm: espearqsoftware-realm
+    client-id: espearqsoftware-client
+    client-secret: ""
+    token-url: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/token
+    logout-url: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/logout
+
+# Management Endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+# Resilience4j Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10
+        recordExceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.client.ResourceAccessException
+    instances:
+      externalService:
+        baseConfig: default
+        waitDurationInOpenState: 5s
+        failureRateThreshold: 30
+  
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        waitDuration: 500ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+    instances:
+      externalService:
+        baseConfig: default
+  
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 3s
+    instances:
+      externalService:
+        baseConfig: default
+
+# Logging
+logging:
+  level:
+    '[com.espearqsoftware]': DEBUG
+    '[org.springframework.security]': DEBUG
+    '[io.github.resilience4j]': DEBUG
+
+# SpringDoc OpenAPI Configuration
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    tags-sorter: alpha
+    operations-sorter: alpha
+    display-request-duration: true
+    show-extensions: true
+  show-actuator: false

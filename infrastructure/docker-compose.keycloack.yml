@@ -1,0 +1,39 @@
+services:
+  core-api:
+    depends_on:
+      identity-keycloak:
+        condition: service_healthy
+  
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.2
+    container_name: keycloak.identity
+    restart: on-failure
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY: edge
+      KC_LOG_LEVEL: INFO
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./resources/keycloak-realm-export.json:/opt/keycloak/data/import/realm.json:ro
+    ports:
+      - "18080:8080"
+    networks:
+      - proyecto-network
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080;echo -e 'GET /health/ready HTTP/1.1\r\nhost: http://localhost\r\nConnection: close\r\n\r\n' >&3;if [ $? -eq 0 ]; then echo 'Healthcheck Successful';exit 0;else echo 'Healthcheck Failed';exit 1;fi;"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  keycloak_data:
+    driver: local
+
+networks:
+  proyecto-network:
+    driver: bridge

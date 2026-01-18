@@ -1,0 +1,144 @@
+version: '3.8'
+
+name: proyecto-espearqsoftware
+
+services:
+  # PostgreSQL database
+  db-postgresql:
+    image: postgres:17
+    container_name: postgres.db
+    restart: on-failure
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - '${PG_PORT_HOST}:5432'
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  # MongoDB
+  db-mongo:
+    image: mongo:latest
+    container_name: mongo.db
+    restart: on-failure
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    ports:
+      - '${MONGO_PORT_HOST}:27017'
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # MinIO object storage
+  minio-storage:
+    image: minio/minio:latest
+    container_name: minio.storage
+    restart: on-failure
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    ports:
+      - '${MINIO_API_HOST_PORT}:9000'
+      - '${MINIO_CONSOLE_HOST_PORT}:9001'
+    networks:
+      - app-network
+    command: server --console-address ":9001" /data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # MinIO Client - Create bucket
+  minio-client:
+    image: minio/mc:latest
+    container_name: minio-client
+    depends_on:
+      - minio-storage
+    networks:
+      - app-network
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5;
+      mc alias set myminio http://minio-storage:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD};
+      mc mb myminio/${MINIO_BUCKET_NAME} --ignore-existing;
+      mc anonymous set download myminio/${MINIO_BUCKET_NAME};
+      exit 0;
+      "
+
+  # Redis cache
+  redis-cache:
+    image: redis:latest
+    container_name: redis.cache
+    restart: on-failure
+    ports:
+      - '${REDIS_PORT_HOST}:6379'
+    volumes:
+      - redis-data:/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Keycloak Identity Server
+  identity-keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION}
+    container_name: keycloak.identity
+    restart: on-failure
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KC_HOSTNAME: ${KC_HOSTNAME}
+      KC_HOSTNAME_PORT: ${KC_HOSTNAME_PORT}
+      KC_HOSTNAME_STRICT: ${KC_HOSTNAME_STRICT}
+      KC_HOSTNAME_STRICT_HTTPS: ${KC_HOSTNAME_STRICT_HTTPS}
+      KC_HTTP_ENABLED: ${KC_HTTP_ENABLED}
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./resources:/opt/keycloak/data/import
+    ports:
+      - '${KEYCLOAK_HTTP_PORT}:8080'
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    name: proyecto-network
+    driver: bridge
+
+volumes:
+  postgres-data:
+    driver: local
+  mongo-data:
+    driver: local
+  minio-data:
+    driver: local
+  redis-data:
+    driver: local
+  keycloak-data:
+    driver: local
