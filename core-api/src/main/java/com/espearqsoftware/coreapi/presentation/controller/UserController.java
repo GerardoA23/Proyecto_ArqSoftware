@@ -3,10 +3,11 @@ package com.espearqsoftware.coreapi.presentation.controller;
 import com.espearqsoftware.coreapi.application.dto.UserRequestDTO;
 import com.espearqsoftware.coreapi.application.dto.UserResponseDTO;
 import com.espearqsoftware.coreapi.application.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -16,68 +17,26 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * User Controller
+ * User Management Controller
  * 
- * Handles user management endpoints:
- * - POST /users - Create user (Public for registration)
- * - GET /users - List all users (ADMIN only)
- * - GET /users/{id} - Get user by ID (USER/ADMIN)
- * - PUT /users/{id} - Update user (USER/ADMIN)
- * - DELETE /users/{id} - Delete user (ADMIN only)
- * - POST /users/{id}/roles - Assign roles (ADMIN only)
- * - GET /users/{id}/roles - Get user roles (USER/ADMIN)
+ * Handles user management endpoints (all protected):
+ * - GET /api/users - List all users (ADMIN only)
+ * - GET /api/users/{id} - Get user by ID
+ * - PUT /api/users/{id} - Update user
+ * - DELETE /api/users/{id} - Delete user (ADMIN only)
+ * - POST /api/users/{id}/roles - Assign roles (ADMIN only)
+ * - GET /api/users/{id}/roles - Get user roles
+ * 
+ * Note: User registration is handled by AuthController at /api/auth/register
  */
 @RestController
-@RequestMapping("/users")
+@RequestMapping("/api/users")
 @RequiredArgsConstructor
 @Slf4j
+@Tag(name = "Users", description = "User management endpoints (protected)")
 public class UserController {
 
     private final UserService userService;
-
-    /**
-     * Create new user
-     * 
-     * Public endpoint for user registration
-     * Creates user in both Keycloak and PostgreSQL
-     * 
-     * @param request User registration data
-     * @return Created user response
-     */
-    @PostMapping
-    public ResponseEntity<UserResponseDTO> createUser(@Valid @RequestBody UserRequestDTO request) {
-        log.info("REST request to create user: {}", request.getUsername());
-        UserResponseDTO response = userService.createUser(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    /**
-     * Get user by ID
-     * 
-     * @param id User UUID
-     * @return User data
-     */
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<UserResponseDTO> getUserById(@PathVariable UUID id) {
-        log.info("REST request to get user by ID: {}", id);
-        UserResponseDTO response = userService.getUserById(id);
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * Get user by username
-     * 
-     * @param username Username
-     * @return User data
-     */
-    @GetMapping("/username/{username}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<UserResponseDTO> getUserByUsername(@PathVariable String username) {
-        log.info("REST request to get user by username: {}", username);
-        UserResponseDTO response = userService.getUserByUsername(username);
-        return ResponseEntity.ok(response);
-    }
 
     /**
      * Get all users
@@ -88,9 +47,25 @@ public class UserController {
      */
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "List all users", description = "Get all users (Admin only)")
     public ResponseEntity<List<UserResponseDTO>> getAllUsers() {
         log.info("REST request to get all users");
         List<UserResponseDTO> response = userService.getAllUsers();
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Get user by ID
+     * 
+     * @param id User UUID
+     * @return User data
+     */
+    @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get user by ID", description = "Retrieve user information by UUID")
+    public ResponseEntity<UserResponseDTO> getUserById(@PathVariable UUID id) {
+        log.info("REST request to get user by ID: {}", id);
+        UserResponseDTO response = userService.getUserById(id);
         return ResponseEntity.ok(response);
     }
 
@@ -99,12 +74,13 @@ public class UserController {
      * 
      * @param id User UUID
      * @param request Updated user data
-     * @return Updated user data
+     * @return Updated user response
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Update user", description = "Update user information")
     public ResponseEntity<UserResponseDTO> updateUser(
-            @PathVariable UUID id, 
+            @PathVariable UUID id,
             @Valid @RequestBody UserRequestDTO request) {
         log.info("REST request to update user with ID: {}", id);
         UserResponseDTO response = userService.updateUser(id, request);
@@ -122,6 +98,7 @@ public class UserController {
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Delete user", description = "Delete user (Admin only)")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
         log.info("REST request to delete user with ID: {}", id);
         userService.deleteUser(id);
@@ -140,6 +117,7 @@ public class UserController {
      */
     @PostMapping("/{id}/roles")
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Assign roles", description = "Assign roles to user (Admin only)")
     public ResponseEntity<Map<String, String>> assignRoles(
             @PathVariable UUID id,
             @RequestBody Map<String, List<String>> request) {
@@ -168,7 +146,8 @@ public class UserController {
      * @return List of role names
      */
     @GetMapping("/{id}/roles")
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get user roles", description = "Get roles assigned to user")
     public ResponseEntity<Map<String, Object>> getUserRoles(@PathVariable UUID id) {
         log.info("REST request to get roles for user: {}", id);
         List<String> roles = userService.getUserRoles(id);

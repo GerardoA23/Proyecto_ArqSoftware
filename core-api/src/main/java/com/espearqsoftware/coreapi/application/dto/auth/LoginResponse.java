@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 /**
  * Login Response DTO
  * 
- * Contains authentication tokens and metadata
+ * Contains authentication access token
  */
 @Data
 @Builder
@@ -17,8 +17,5 @@ import lombok.NoArgsConstructor;
 public class LoginResponse {
 
     private String accessToken;
-    private String refreshToken;
     private String tokenType;
-    private Integer expiresIn;
-    private Integer refreshExpiresIn;
 }

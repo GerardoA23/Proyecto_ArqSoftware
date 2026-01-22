@@ -87,7 +87,7 @@ keycloak:
     server-url: http://localhost:18080
     realm: espearqsoftware-realm
     client-id: espearqsoftware-client
-    client-secret: ""
+    client-secret: "espearqsoftware-secret-2026"
     token-url: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/token
     logout-url: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/logout
 

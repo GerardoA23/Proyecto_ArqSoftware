@@ -62,9 +62,17 @@ public class KeycloakAuthenticationService {
             MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
             formData.add("grant_type", "password");
             formData.add("client_id", clientId);
-            formData.add("client_secret", clientSecret);
+            
+            // Only add client_secret if it's not empty (for public clients)
+            if (clientSecret != null && !clientSecret.trim().isEmpty()) {
+                formData.add("client_secret", clientSecret);
+            }
+            
             formData.add("username", request.getUsername());
             formData.add("password", request.getPassword());
+
+            log.debug("Sending login request to Keycloak: tokenUrl={}, clientId={}, username={}", 
+                tokenUrl, clientId, request.getUsername());
 
             HttpEntity<MultiValueMap<String, String>> httpEntity = 
                 new HttpEntity<>(formData, headers);
@@ -82,9 +90,6 @@ public class KeycloakAuthenticationService {
                 
                 LoginResponse loginResponse = LoginResponse.builder()
                         .accessToken((String) body.get("access_token"))
-                        .refreshToken((String) body.get("refresh_token"))
-                        .expiresIn((Integer) body.get("expires_in"))
-                        .refreshExpiresIn((Integer) body.get("refresh_expires_in"))
                         .tokenType((String) body.get("token_type"))
                         .build();
 
@@ -116,7 +121,12 @@ public class KeycloakAuthenticationService {
             MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
             formData.add("grant_type", "refresh_token");
             formData.add("client_id", clientId);
-            formData.add("client_secret", clientSecret);
+            
+            // Only add client_secret if it's not empty (for public clients)
+            if (clientSecret != null && !clientSecret.trim().isEmpty()) {
+                formData.add("client_secret", clientSecret);
+            }
+            
             formData.add("refresh_token", request.getRefreshToken());
 
             HttpEntity<MultiValueMap<String, String>> httpEntity = 
@@ -135,9 +145,6 @@ public class KeycloakAuthenticationService {
                 
                 LoginResponse loginResponse = LoginResponse.builder()
                         .accessToken((String) body.get("access_token"))
-                        .refreshToken((String) body.get("refresh_token"))
-                        .expiresIn((Integer) body.get("expires_in"))
-                        .refreshExpiresIn((Integer) body.get("refresh_expires_in"))
                         .tokenType((String) body.get("token_type"))
                         .build();
 
