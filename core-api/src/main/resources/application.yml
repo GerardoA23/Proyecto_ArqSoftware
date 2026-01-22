@@ -37,6 +37,20 @@ spring:
       port: 6379
       timeout: 60000ms
   
+  # RabbitMQ Configuration
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: admin
+    password: admin123
+    listener:
+      simple:
+        retry:
+          enabled: true
+          initial-interval: 3000
+          max-attempts: 3
+          multiplier: 2.0
+  
   cache:
     type: none
   

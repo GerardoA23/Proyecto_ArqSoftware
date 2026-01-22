@@ -36,7 +36,8 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**",
-                                "/api-docs/**"
+                                "/api-docs/**",
+                                "/ws/**"
                         ).permitAll()
                         // All other endpoints require authentication
                         .anyRequest().authenticated()

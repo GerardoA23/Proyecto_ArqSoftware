@@ -9,6 +9,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -22,6 +23,10 @@ import java.util.stream.Collectors;
  * Loads user roles from database and adds them as GrantedAuthorities
  */
 @Component
+@ConditionalOnProperty(
+    prefix = "spring.security.oauth2.resourceserver.jwt",
+    name = "issuer-uri"
+)
 @RequiredArgsConstructor
 @Slf4j
 public class CustomJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
