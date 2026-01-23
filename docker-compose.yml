@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
+  mongo:
+    image: mongo
+    ports:
+      - "27017:27017"
+
+  minio:
+    image: minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+
+  metadata_extractor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python -m file_pipeline.filters.metadata_extraction
+    depends_on:
+      - rabbitmq
+      - mongo
+    volumes:
+      - .:/app
+
+  hash_generator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python -m file_pipeline.filters.hash_generator
+    depends_on:
+      - rabbitmq
+      - mongo
+    volumes:
+      - .:/app
+
+  encryptor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python -m file_pipeline.filters.encryption
+    depends_on:
+      - rabbitmq
+      - mongo
+    volumes:
+      - .:/app
+
+  decryptor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python -m file_pipeline.filters.decryption
+    depends_on:
+      - rabbitmq
+      - mongo
+    volumes:
+      - .:/app
+
+  minio_uploader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python -m file_pipeline.filters.minio_uploader
+    depends_on:
+      - rabbitmq
+      - mongo
+      - minio
+    volumes:
+      - .:/app
