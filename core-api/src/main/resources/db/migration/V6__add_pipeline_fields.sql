@@ -1,17 +1,17 @@
 -- V6: Add pipeline processing fields to files table
 
-ALTER TABLE files ADD original_url VARCHAR(500);
-ALTER TABLE files ADD encrypted_url VARCHAR(500);
-ALTER TABLE files ADD encrypted_aes_key TEXT;
-ALTER TABLE files ADD processing_started_at TIMESTAMP;
-ALTER TABLE files ADD processing_completed_at TIMESTAMP;
-ALTER TABLE files ADD current_pipeline_stage VARCHAR(50);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS original_url VARCHAR(500);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS encrypted_url VARCHAR(500);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS encrypted_aes_key TEXT;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS processing_started_at TIMESTAMP;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS processing_completed_at TIMESTAMP;
+ALTER TABLE files ADD COLUMN IF NOT EXISTS current_pipeline_stage VARCHAR(50);
 
 -- Create index for pipeline stage queries
-CREATE INDEX idx_pipeline_stage ON files(current_pipeline_stage);
+CREATE INDEX IF NOT EXISTS idx_pipeline_stage ON files(current_pipeline_stage);
 
 -- Create file_processing_logs table
-CREATE TABLE file_processing_logs (
+CREATE TABLE IF NOT EXISTS file_processing_logs (
     id BIGSERIAL PRIMARY KEY,
     file_id VARCHAR(36) NOT NULL,
     stage VARCHAR(50) NOT NULL,
@@ -25,15 +25,23 @@ CREATE TABLE file_processing_logs (
 );
 
 -- Create indexes for file_processing_logs
-CREATE INDEX idx_file_id ON file_processing_logs(file_id);
-CREATE INDEX idx_stage ON file_processing_logs(stage);
-CREATE INDEX idx_status ON file_processing_logs(status);
-CREATE INDEX idx_created_at ON file_processing_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_file_id ON file_processing_logs(file_id);
+CREATE INDEX IF NOT EXISTS idx_stage ON file_processing_logs(stage);
+CREATE INDEX IF NOT EXISTS idx_status ON file_processing_logs(status);
+CREATE INDEX IF NOT EXISTS idx_created_at ON file_processing_logs(created_at);
 
--- Add foreign key constraint
-ALTER TABLE file_processing_logs
-    ADD CONSTRAINT fk_file_processing_logs_file_id
-    FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE;
+-- Add foreign key constraint (only if not exists)
+DO $$ 
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint 
+        WHERE conname = 'fk_file_processing_logs_file_id'
+    ) THEN
+        ALTER TABLE file_processing_logs
+            ADD CONSTRAINT fk_file_processing_logs_file_id
+            FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE;
+    END IF;
+END $$;
 
 -- Add comment to describe the pipeline stages
 COMMENT ON COLUMN files.current_pipeline_stage IS 'Current stage: METADATA_EXTRACTION, HASH_GENERATION, ENCRYPTION, STORAGE, COMPLETED, FAILED';

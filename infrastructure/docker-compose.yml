@@ -3,19 +3,25 @@ version: '3.8'
 name: proyecto-espearqsoftware
 
 services:
-  # PostgreSQL database
-  db-postgresql:
+  # ============================================
+  # PostgreSQL Master-Slave Replication
+  # ============================================
+  
+  # PostgreSQL Master (Write operations)
+  postgres-master:
     image: postgres:17
-    container_name: postgres.db
+    container_name: postgres.master
     restart: on-failure
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_INITDB_ARGS: "-E UTF8"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-master-data:/var/lib/postgresql/data
+      - ./postgres/init-master.sh:/docker-entrypoint-initdb.d/init-master.sh
     ports:
-      - '${PG_PORT_HOST}:5432'
+      - '5432:5432'
     networks:
       - app-network
     healthcheck:
@@ -23,20 +29,95 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
-      start_period: 10s
+      start_period: 15s
 
-  # MongoDB
-  db-mongo:
-    image: mongo:latest
-    container_name: mongo.db
+  # PostgreSQL Slave 1 (Read operations)
+  postgres-slave1:
+    image: postgres:17
+    container_name: postgres.slave1
     restart: on-failure
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
-    ports:
-      - '${MONGO_PORT_HOST}:27017'
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGDATA: /var/lib/postgresql/data
     volumes:
-      - mongo-data:/data/db
+      - postgres-slave1-data:/var/lib/postgresql/data
+      - ./postgres/init-slave.sh:/docker-entrypoint-initdb.d/init-slave.sh
+    ports:
+      - '5433:5432'
+    networks:
+      - app-network
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  # PostgreSQL Slave 2 (Read operations)
+  postgres-slave2:
+    image: postgres:17
+    container_name: postgres.slave2
+    restart: on-failure
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - postgres-slave2-data:/var/lib/postgresql/data
+      - ./postgres/init-slave.sh:/docker-entrypoint-initdb.d/init-slave.sh
+    ports:
+      - '5434:5432'
+    networks:
+      - app-network
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  # Legacy single instance (keep for backward compatibility, but not used)
+  db-postgresql:
+    image: postgres:17
+    container_name: postgres.db
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - '5435:5432'
+    networks:
+      - app-network
+    profiles:
+      - legacy
+
+  # ============================================
+  # MongoDB Replica Set (3 nodes)
+  # ============================================
+
+  # MongoDB Primary
+  mongo-primary:
+    image: mongo:latest
+    container_name: mongo.primary
+    restart: on-failure
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-primary-data:/data/db
+      - ./mongodb/init-replica-set.sh:/docker-entrypoint-initdb.d/init-replica-set.sh:ro
     networks:
       - app-network
     healthcheck:
@@ -44,7 +125,72 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
-      start_period: 10s
+      start_period: 15s
+
+  # MongoDB Secondary 1
+  mongo-secondary1:
+    image: mongo:latest
+    container_name: mongo.secondary1
+    restart: on-failure
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - '27018:27017'
+    volumes:
+      - mongo-secondary1-data:/data/db
+    networks:
+      - app-network
+    depends_on:
+      mongo-primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  # MongoDB Secondary 2
+  mongo-secondary2:
+    image: mongo:latest
+    container_name: mongo.secondary2
+    restart: on-failure
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - '27019:27017'
+    volumes:
+      - mongo-secondary2-data:/data/db
+    networks:
+      - app-network
+    depends_on:
+      mongo-primary:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  # MongoDB Replica Set Initializer
+  # MongoDB Replica Set initialized automatically on first boot
+  # See: infrastructure/mongodb/init-replica-set.sh mounted in mongo-primary
+
+  # Legacy single instance (keep for backward compatibility, but not used)
+  db-mongo:
+    image: mongo:latest
+    container_name: mongo.db
+    restart: "no"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    ports:
+      - '27020:27017'
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - app-network
+    profiles:
+      - legacy
 
   # MinIO object storage
   minio-storage:
@@ -161,11 +307,23 @@ services:
       context: ../core-api
       dockerfile: Dockerfile
     container_name: core-api-1.service
+    ports:
+      - "8081:8081"  # Acceso directo a core-api-1
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
-      SPRING_DATASOURCE_USERNAME: admin
-      SPRING_DATASOURCE_PASSWORD: admin123
-      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
+      SPRING_DATASOURCE_MASTER_JDBC-URL: jdbc:postgresql://postgres-master:5432/proyecto_db
+      SPRING_DATASOURCE_MASTER_USERNAME: admin
+      SPRING_DATASOURCE_MASTER_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE1_JDBC-URL: jdbc:postgresql://postgres-slave1:5432/proyecto_db
+      SPRING_DATASOURCE_SLAVE1_USERNAME: admin
+      SPRING_DATASOURCE_SLAVE1_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE2_JDBC-URL: jdbc:postgresql://postgres-slave2:5432/proyecto_db
+      SPRING_DATASOURCE_SLAVE2_USERNAME: admin
+      SPRING_DATASOURCE_SLAVE2_PASSWORD: admin123
+      # Flyway debe usar master para migraciones
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
+      SPRING_FLYWAY_USER: admin
+      SPRING_FLYWAY_PASSWORD: admin123
+      SPRING_DATA_MONGODB_URI: mongodb://mongo-primary:27017,mongo-secondary1:27017,mongo-secondary2:27017/proyecto_metadata?replicaSet=rs0
       SPRING_DATA_REDIS_HOST: redis.cache
       SPRING_DATA_REDIS_PASSWORD: redis123
       SPRING_RABBITMQ_HOST: rabbitmq.message
@@ -184,12 +342,18 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - db-mongo
-      - redis-cache
-      - message-rabbitmq
-      - identity-keycloak
-      - minio-storage
+      postgres-master:
+        condition: service_healthy
+      mongo-primary:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      message-rabbitmq:
+        condition: service_healthy
+      identity-keycloak:
+        condition: service_started
+      minio-storage:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
       interval: 30s
@@ -203,11 +367,23 @@ services:
       context: ../core-api
       dockerfile: Dockerfile
     container_name: core-api-2.service
+    ports:
+      - "8091:8081"  # Acceso directo a core-api-2
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
-      SPRING_DATASOURCE_USERNAME: admin
-      SPRING_DATASOURCE_PASSWORD: admin123
-      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
+      SPRING_DATASOURCE_MASTER_JDBC-URL: jdbc:postgresql://postgres-master:5432/proyecto_db
+      SPRING_DATASOURCE_MASTER_USERNAME: admin
+      SPRING_DATASOURCE_MASTER_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE1_JDBC-URL: jdbc:postgresql://postgres-slave1:5432/proyecto_db
+      SPRING_DATASOURCE_SLAVE1_USERNAME: admin
+      SPRING_DATASOURCE_SLAVE1_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE2_JDBC-URL: jdbc:postgresql://postgres-slave2:5432/proyecto_db
+      SPRING_DATASOURCE_SLAVE2_USERNAME: admin
+      SPRING_DATASOURCE_SLAVE2_PASSWORD: admin123
+      # Flyway master connection
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
+      SPRING_FLYWAY_USER: admin
+      SPRING_FLYWAY_PASSWORD: admin123
+      SPRING_DATA_MONGODB_URI: mongodb://mongo-primary:27017,mongo-secondary1:27017,mongo-secondary2:27017/proyecto_metadata?replicaSet=rs0
       SPRING_DATA_REDIS_HOST: redis.cache
       SPRING_DATA_REDIS_PASSWORD: redis123
       SPRING_RABBITMQ_HOST: rabbitmq.message
@@ -226,8 +402,8 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - db-mongo
+      - postgres-master
+      - mongo-primary
       - redis-cache
       - message-rabbitmq
       - identity-keycloak
@@ -245,11 +421,23 @@ services:
       context: ../core-api
       dockerfile: Dockerfile
     container_name: core-api-3.service
+    ports:
+      - "8092:8081"  # Acceso directo a core-api-3
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
-      SPRING_DATASOURCE_USERNAME: admin
-      SPRING_DATASOURCE_PASSWORD: admin123
-      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
+      SPRING_DATASOURCE_MASTER_JDBC-URL: jdbc:postgresql://postgres-master:5432/proyecto_db
+      SPRING_DATASOURCE_MASTER_USERNAME: admin
+      SPRING_DATASOURCE_MASTER_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE1_JDBC-URL: jdbc:postgresql://postgres-slave1:5432/proyecto_db
+      SPRING_DATASOURCE_SLAVE1_USERNAME: admin
+      # Flyway master
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
+      SPRING_FLYWAY_USER: admin
+      SPRING_FLYWAY_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE1_PASSWORD: admin123
+      SPRING_DATASOURCE_SLAVE2_JDBC-URL: jdbc:postgresql://postgres-slave2:5432/proyecto_db
+      SPRING_DATASOURCE_SLAVE2_USERNAME: admin
+      SPRING_DATASOURCE_SLAVE2_PASSWORD: admin123
+      SPRING_DATA_MONGODB_URI: mongodb://mongo-primary:27017,mongo-secondary1:27017,mongo-secondary2:27017/proyecto_metadata?replicaSet=rs0
       SPRING_DATA_REDIS_HOST: redis.cache
       SPRING_DATA_REDIS_PASSWORD: redis123
       SPRING_RABBITMQ_HOST: rabbitmq.message
@@ -268,12 +456,18 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - db-mongo
-      - redis-cache
-      - message-rabbitmq
-      - identity-keycloak
-      - minio-storage
+      postgres-master:
+        condition: service_healthy
+      mongo-primary:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+      message-rabbitmq:
+        condition: service_healthy
+      identity-keycloak:
+        condition: service_started
+      minio-storage:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
       interval: 30s
@@ -290,10 +484,10 @@ services:
     ports:
       - "8082:8082"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
       SPRING_DATASOURCE_USERNAME: admin
       SPRING_DATASOURCE_PASSWORD: admin123
-      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
+      SPRING_DATA_MONGODB_URI: mongodb://mongo-primary:27017/proyecto_metadata?replicaSet=rs0
       SPRING_RABBITMQ_HOST: rabbitmq.message
       SPRING_RABBITMQ_USERNAME: admin
       SPRING_RABBITMQ_PASSWORD: admin123
@@ -301,9 +495,12 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - db-mongo
-      - message-rabbitmq
+      postgres-master:
+        condition: service_healthy
+      mongo-primary:
+        condition: service_healthy
+      message-rabbitmq:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8082/actuator/health"]
       interval: 30s
@@ -320,7 +517,7 @@ services:
     ports:
       - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
       SPRING_DATASOURCE_USERNAME: admin
       SPRING_DATASOURCE_PASSWORD: admin123
       SPRING_RABBITMQ_HOST: rabbitmq.message
@@ -330,8 +527,10 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - message-rabbitmq
+      postgres-master:
+        condition: service_healthy
+      message-rabbitmq:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8083/actuator/health"]
       interval: 30s
@@ -348,7 +547,7 @@ services:
     ports:
       - "8084:8084"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
       SPRING_DATASOURCE_USERNAME: admin
       SPRING_DATASOURCE_PASSWORD: admin123
       SPRING_RABBITMQ_HOST: rabbitmq.message
@@ -358,8 +557,10 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - message-rabbitmq
+      postgres-master:
+        condition: service_healthy
+      message-rabbitmq:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8084/actuator/health"]
       interval: 30s
@@ -376,7 +577,7 @@ services:
     ports:
       - "8085:8085"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
       SPRING_DATASOURCE_USERNAME: admin
       SPRING_DATASOURCE_PASSWORD: admin123
       SPRING_RABBITMQ_HOST: rabbitmq.message
@@ -391,9 +592,12 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - message-rabbitmq
-      - minio-storage
+      postgres-master:
+        condition: service_healthy
+      message-rabbitmq:
+        condition: service_healthy
+      minio-storage:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8085/actuator/health"]
       interval: 30s
@@ -410,7 +614,7 @@ services:
     ports:
       - "8086:8086"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-master:5432/proyecto_db
       SPRING_DATASOURCE_USERNAME: admin
       SPRING_DATASOURCE_PASSWORD: admin123
       SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
@@ -419,8 +623,8 @@ services:
       - app-network
     restart: unless-stopped
     depends_on:
-      - db-postgresql
-      - db-mongo
+      - postgres-master
+      - mongo-primary
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8086/ws/fileService.wsdl"]
       interval: 30s
@@ -434,10 +638,29 @@ networks:
     driver: bridge
 
 volumes:
+  # PostgreSQL Master-Slave volumes
+  postgres-master-data:
+    driver: local
+  postgres-slave1-data:
+    driver: local
+  postgres-slave2-data:
+    driver: local
+  
+  # MongoDB Replica Set volumes
+  mongo-primary-data:
+    driver: local
+  mongo-secondary1-data:
+    driver: local
+  mongo-secondary2-data:
+    driver: local
+  
+  # Legacy volumes (kept for backward compatibility)
   postgres-data:
     driver: local
   mongo-data:
     driver: local
+  
+  # Other services volumes
   minio-data:
     driver: local
   redis-data:

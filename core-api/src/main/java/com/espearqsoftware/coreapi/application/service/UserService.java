@@ -2,7 +2,9 @@ package com.espearqsoftware.coreapi.application.service;
 
 import com.espearqsoftware.coreapi.application.dto.UserRequestDTO;
 import com.espearqsoftware.coreapi.application.dto.UserResponseDTO;
+import com.espearqsoftware.coreapi.domain.entity.Role;
 import com.espearqsoftware.coreapi.domain.entity.User;
+import com.espearqsoftware.coreapi.domain.repository.RoleRepository;
 import com.espearqsoftware.coreapi.domain.repository.UserRepository;
 import com.espearqsoftware.coreapi.infrastructure.security.KeycloakUserService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import java.util.stream.Collectors;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
     private final KeycloakUserService keycloakUserService;
 
     @Transactional
@@ -50,12 +53,12 @@ public class UserService {
 
             log.info("User created in Keycloak with ID: {}", keycloakId);
 
-            // 2. Assign default USER role
+            // 2. Assign default USER role in Keycloak
             try {
                 keycloakUserService.assignRolesToUser(keycloakId, List.of("USER"));
-                log.info("Default USER role assigned to user: {}", keycloakId);
+                log.info("Default USER role assigned to user in Keycloak: {}", keycloakId);
             } catch (Exception e) {
-                log.warn("Could not assign default role: {}", e.getMessage());
+                log.warn("Could not assign default role in Keycloak: {}", e.getMessage());
             }
 
             // 3. Create user in PostgreSQL with Keycloak reference
@@ -68,9 +71,15 @@ public class UserService {
                     .active(true)
                     .build();
 
+            // 4. Assign default USER role in PostgreSQL
+            Role userRole = roleRepository.findByName("USER")
+                    .orElseThrow(() -> new RuntimeException("Role USER not found in database"));
+            user.getRoles().add(userRole);
+
             User savedUser = userRepository.save(user);
             log.info("User created successfully in PostgreSQL with ID: {} and Keycloak ID: {}", 
                      savedUser.getId(), keycloakId);
+            log.info("Default USER role assigned in PostgreSQL to user: {}", savedUser.getId());
             
             return mapToDTO(savedUser);
 

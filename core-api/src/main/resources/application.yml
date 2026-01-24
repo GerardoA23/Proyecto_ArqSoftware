@@ -5,33 +5,84 @@ spring:
   application:
     name: core-api
   
-  # PostgreSQL Configuration
+  # ============================================
+  # PostgreSQL Master-Slave Configuration
+  # ============================================
   datasource:
-    url: jdbc:postgresql://localhost:5432/proyecto_db
-    username: admin
-    password: admin123
-    driver-class-name: org.postgresql.Driver
+    # Master DataSource (Write operations)
+    master:
+      jdbc-url: jdbc:postgresql://localhost:5432/proyecto_db
+      username: admin
+      password: admin123
+      driver-class-name: org.postgresql.Driver
+      hikari:
+        pool-name: MasterHikariPool
+        maximum-pool-size: 10
+        minimum-idle: 5
+        connection-timeout: 30000
+        idle-timeout: 600000
+        max-lifetime: 1800000
+    
+    # Slave 1 DataSource (Read operations)
+    slave1:
+      jdbc-url: jdbc:postgresql://localhost:5433/proyecto_db
+      username: admin
+      password: admin123
+      driver-class-name: org.postgresql.Driver
+      hikari:
+        pool-name: Slave1HikariPool
+        maximum-pool-size: 10
+        minimum-idle: 5
+        connection-timeout: 30000
+        idle-timeout: 600000
+        max-lifetime: 1800000
+        read-only: true
+    
+    # Slave 2 DataSource (Read operations)
+    slave2:
+      jdbc-url: jdbc:postgresql://localhost:5434/proyecto_db
+      username: admin
+      password: admin123
+      driver-class-name: org.postgresql.Driver
+      hikari:
+        pool-name: Slave2HikariPool
+        maximum-pool-size: 10
+        minimum-idle: 5
+        connection-timeout: 30000
+        idle-timeout: 600000
+        max-lifetime: 1800000
+        read-only: true
   
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false # Cambiar a true para debug
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         '[format_sql]': true
   
-  # Flyway Configuration
+  # Flyway Configuration (solo en master)
   flyway:
     enabled: true
     baseline-on-migrate: true
     locations: classpath:db/migration
     validate-on-migrate: false
+    # Flyway debe conectarse al master para ejecutar migraciones
+    url: ${SPRING_FLYWAY_URL:jdbc:postgresql://localhost:5432/proyecto_db}
+    user: ${SPRING_FLYWAY_USER:admin}
+    password: ${SPRING_FLYWAY_PASSWORD:admin123}
   
-  # MongoDB Configuration
+  # ============================================
+  # MongoDB Replica Set Configuration
+  # ============================================
   data:
     mongodb:
-      uri: ${SPRING_DATA_MONGODB_URI:mongodb://admin:admin123@localhost:27017/proyecto_metadata?authSource=admin}
+      # Replica Set connection string (3 nodes)
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://admin:admin123@localhost:27017,localhost:27018,localhost:27019/proyecto_metadata?replicaSet=rs0&authSource=admin}
+      # Read preference: prefer reading from secondaries
+      read-preference: secondaryPreferred
+      
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: 6379
