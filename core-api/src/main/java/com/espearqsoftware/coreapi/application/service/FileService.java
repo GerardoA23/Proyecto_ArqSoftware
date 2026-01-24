@@ -12,6 +12,8 @@ import com.espearqsoftware.coreapi.domain.exception.FileNotFoundException;
 import com.espearqsoftware.coreapi.domain.exception.InvalidFileException;
 import com.espearqsoftware.coreapi.infrastructure.config.RabbitMQConfig;
 import com.espearqsoftware.coreapi.infrastructure.persistence.repository.FileRepository;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -40,6 +42,8 @@ public class FileService {
     // ============ Public Methods ============
 
     @Transactional
+    @CircuitBreaker(name = "fileUpload", fallbackMethod = "uploadFileFallback")
+    @Retry(name = "fileUpload")
     public FileUploadResponse uploadFile(FileUploadRequest request, String userId) {
         log.info("Uploading file: filename={}, userId={}", request.getFilename(), userId);
 
@@ -88,6 +92,8 @@ public class FileService {
     }
 
     @Transactional(readOnly = true)
+    @CircuitBreaker(name = "fileQuery", fallbackMethod = "getFileByIdFallback")
+    @Retry(name = "fileQuery")
     public FileEntity getFileById(String fileId) {
         log.info("Fetching file: fileId={}", fileId);
         return fileRepository.findById(fileId)
@@ -95,6 +101,7 @@ public class FileService {
     }
 
     @Transactional(readOnly = true)
+    @CircuitBreaker(name = "fileQuery", fallbackMethod = "findByUserFallback")
     public Page<FileEntity> findByUser(String userId, Pageable pageable) {
         log.info("Fetching files for user: userId={}, page={}", userId, pageable.getPageNumber());
         return fileRepository.findByUserId(userId, pageable);
@@ -259,5 +266,45 @@ public class FileService {
                 .uploadDate(file.getUploadDate().format(formatter))
                 .description(file.getDescription())
                 .build();
+    }
+
+    // ============ Circuit Breaker Fallback Methods ============
+
+    @SuppressWarnings("unused") // Used by Resilience4j at runtime
+    private FileUploadResponse uploadFileFallback(FileUploadRequest request, String userId, Exception ex) {
+        log.error("Circuit breaker activated for uploadFile. Fallback method called. Error: {}", ex.getMessage());
+        
+        return FileUploadResponse.builder()
+                .fileId(UUID.randomUUID().toString())
+                .filename(request.getFilename())
+                .contentType(request.getContentType())
+                .size(0L)
+                .status("ERROR")
+                .uploadDate(LocalDateTime.now())
+                .userId(userId)
+                .hash("fallback")
+                .build();
+    }
+
+    @SuppressWarnings("unused") // Used by Resilience4j at runtime
+    private FileEntity getFileByIdFallback(String fileId, Exception ex) {
+        log.error("Circuit breaker activated for getFileById. Fallback method called. Error: {}", ex.getMessage());
+        
+        return FileEntity.builder()
+                .id(fileId)
+                .filename("Service Unavailable")
+                .contentType("text/plain")
+                .size(0L)
+                .status(FileStatus.FAILED)
+                .uploadDate(LocalDateTime.now())
+                .userId("system")
+                .hash("fallback")
+                .build();
+    }
+
+    @SuppressWarnings("unused") // Used by Resilience4j at runtime
+    private Page<FileEntity> findByUserFallback(String userId, Pageable pageable, Exception ex) {
+        log.error("Circuit breaker activated for findByUser. Fallback method called. Error: {}", ex.getMessage());
+        return Page.empty();
     }
 }

@@ -1,0 +1,110 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: soap-service
+  
+  cloud:
+    compatibility-verifier:
+      enabled: false
+  
+  # PostgreSQL
+  datasource:
+    url: jdbc:postgresql://postgres.db:5432/proyecto_db
+    username: admin
+    password: admin123
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  
+  # MongoDB
+  data:
+    mongodb:
+      uri: mongodb://admin:adminpass123@mongo.db:27017/proyecto_metadata?authSource=admin
+
+# Eureka
+eureka:
+  client:
+    enabled: false
+    service-url:
+      defaultZone: http://eureka-server:8761/eureka/
+    register-with-eureka: false
+    fetch-registry: false
+  instance:
+    hostname: soap-service
+    prefer-ip-address: true
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.espearqsoftware.soapservice: DEBUG
+    org.springframework.ws: DEBUG
+    io.github.resilience4j: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %logger{36} - %msg%n"
+
+# Management Endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+
+# Resilience4j Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10
+        recordExceptions:
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+          - org.springframework.web.client.ResourceAccessException
+          - org.springframework.dao.DataAccessException
+    instances:
+      soapService:
+        baseConfig: default
+        waitDurationInOpenState: 15s
+        failureRateThreshold: 60
+        slidingWindowSize: 20
+  
+  retry:
+    configs:
+      default:
+        maxAttempts: 3
+        waitDuration: 500ms
+        enableExponentialBackoff: true
+        exponentialBackoffMultiplier: 2
+    instances:
+      soapService:
+        maxAttempts: 2
+        waitDuration: 1000ms
+  
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 3s
+    instances:
+      soapService:
+        timeoutDuration: 10s

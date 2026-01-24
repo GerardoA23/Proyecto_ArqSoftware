@@ -139,6 +139,15 @@ resilience4j:
           - java.util.concurrent.TimeoutException
           - org.springframework.web.client.ResourceAccessException
     instances:
+      fileUpload:
+        baseConfig: default
+        waitDurationInOpenState: 15s
+        failureRateThreshold: 60
+        slidingWindowSize: 20
+      fileQuery:
+        baseConfig: default
+        waitDurationInOpenState: 5s
+        failureRateThreshold: 40
       externalService:
         baseConfig: default
         waitDurationInOpenState: 5s
@@ -152,6 +161,12 @@ resilience4j:
         enableExponentialBackoff: true
         exponentialBackoffMultiplier: 2
     instances:
+      fileUpload:
+        maxAttempts: 2
+        waitDuration: 1000ms
+      fileQuery:
+        maxAttempts: 3
+        waitDuration: 300ms
       externalService:
         baseConfig: default
   
@@ -160,6 +175,10 @@ resilience4j:
       default:
         timeoutDuration: 3s
     instances:
+      fileUpload:
+        timeoutDuration: 10s
+      fileQuery:
+        timeoutDuration: 5s
       externalService:
         baseConfig: default
 

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOAP Service Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            background-color: white;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        h2 {
+            color: #555;
+            border-bottom: 2px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        input, button, textarea, select {
+            margin: 10px 0;
+            padding: 10px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 3px;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        #response {
+            background-color: #f9f9f9;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 3px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            max-height: 400px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+        .flex-container {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+        .flex-container > div {
+            flex: 1;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+        .button-group button {
+            flex: 1;
+        }
+        .wsdl-link {
+            background-color: #e7f3ff;
+            padding: 10px;
+            border-left: 4px solid #2196F3;
+            margin: 10px 0;
+        }
+        .wsdl-link a {
+            color: #2196F3;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .wsdl-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>🌐 SOAP Service Client</h1>
+
+    <!-- Connection Section -->
+    <div class="container">
+        <h2>1. Autenticación</h2>
+        <div class="wsdl-link">
+            📄 <strong>WSDL URL:</strong> <a href="http://localhost:8086/ws/fileService.wsdl" target="_blank">http://localhost:8086/ws/fileService.wsdl</a>
+        </div>
+        <input type="text" id="jwtToken" placeholder="Pegue su JWT token aquí">
+        <div class="button-group">
+            <button onclick="getKeycloakToken()">Obtener Token de Keycloak</button>
+            <button onclick="testConnection()">Probar Conexión</button>
+        </div>
+        <div id="connectionStatus" class="status info">No autenticado</div>
+    </div>
+
+    <!-- SOAP Operations -->
+    <div class="container">
+        <h2>2. Operaciones SOAP</h2>
+        
+        <div class="button-group">
+            <button onclick="getProcessingStats()">📊 Estadísticas Procesamiento</button>
+            <button onclick="getFilesByStatus()">📋 Listar por Estado</button>
+        </div>
+        
+        <div class="flex-container">
+            <div>
+                <label for="fileId">File ID:</label>
+                <input type="text" id="fileId" placeholder="ID del archivo">
+            </div>
+            <div>
+                <button onclick="getFileInfo()">🔍 Información del Archivo</button>
+            </div>
+        </div>
+        
+        <div class="flex-container">
+            <div>
+                <label for="userId">User ID:</label>
+                <input type="text" id="userId" placeholder="ID del usuario">
+            </div>
+            <div>
+                <label for="page">Página:</label>
+                <input type="number" id="page" value="0" min="0">
+            </div>
+            <div>
+                <label for="size">Tamaño:</label>
+                <input type="number" id="size" value="10" min="1">
+            </div>
+            <div>
+                <button onclick="listFiles()">📄 Listar Archivos</button>
+            </div>
+        </div>
+        
+        <div class="flex-container">
+            <div>
+                <label for="historyFileId">File ID (History):</label>
+                <input type="text" id="historyFileId" placeholder="ID del archivo">
+            </div>
+            <div>
+                <button onclick="getFileProcessingHistory()">📜 Historial Procesamiento</button>
+            </div>
+        </div>
+        
+        <label for="status">Estado:</label>
+        <select id="status">
+            <option value="PENDING">PENDING</option>
+            <option value="PROCESSING">PROCESSING</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="ERROR">ERROR</option>
+        </select>
+    </div>
+
+    <!-- Response Section -->
+    <div class="container">
+        <h2>3. Respuesta SOAP</h2>
+        <div id="response">Esperando operación...</div>
+    </div>
+
+    <script>
+        const SOAP_ENDPOINT = 'http://localhost:8086/ws';
+        const NAMESPACE = 'http://espearqsoftware.com/schemas';
+        const KEYCLOAK_TOKEN_URL = 'http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/token';
+        
+        // Check if running from file:// protocol
+        if (window.location.protocol === 'file:') {
+            console.warn('⚠️ Ejecutando desde file://. Pueden haber problemas de CORS.');
+            console.log('💡 Recomendación: Servir con "python -m http.server 8000" o abrir desde servidor web');
+        }
+
+        // Obtener token JWT de Keycloak
+        async function getKeycloakToken() {
+            showStatus('connectionStatus', 'Obteniendo token...', 'info');
+            
+            const params = new URLSearchParams();
+            params.append('client_id', 'espearqsoftware-client');
+            params.append('client_secret', 'espearqsoftware-secret-2026');
+            params.append('grant_type', 'client_credentials');
+
+            try {
+                const response = await fetch(KEYCLOAK_TOKEN_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: params
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                document.getElementById('jwtToken').value = data.access_token;
+                showStatus('connectionStatus', 'Token obtenido exitosamente ✓', 'success');
+            } catch (error) {
+                showStatus('connectionStatus', `Error: ${error.message}`, 'error');
+                console.error('Error getting token:', error);
+            }
+        }
+
+        // Probar conexión
+        async function testConnection() {
+            const token = getToken();
+            if (!token) return;
+
+            await getProcessingStats();
+        }
+
+        // Obtener estadísticas de procesamiento
+        async function getProcessingStats() {
+            const soapRequest = `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" 
+                  xmlns:file="${NAMESPACE}">
+   <soapenv:Header>
+      <file:Authentication>Bearer ${getToken()}</file:Authentication>
+   </soapenv:Header>
+   <soapenv:Body>
+      <file:getProcessingStatsRequest/>
+   </soapenv:Body>
+</soapenv:Envelope>`;
+
+            await sendSoapRequest(soapRequest, 'getProcessingStats');
+        }
+
+        // Obtener información de archivo
+        async function getFileInfo() {
+            const fileId = document.getElementById('fileId').value.trim();
+            if (!fileId) {
+                alert('Por favor ingrese un File ID');
+                return;
+            }
+
+            const soapRequest = `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" 
+                  xmlns:file="${NAMESPACE}">
+   <soapenv:Header>
+      <file:Authentication>Bearer ${getToken()}</file:Authentication>
+   </soapenv:Header>
+   <soapenv:Body>
+      <file:getFileInfoRequest>
+         <file:fileId>${fileId}</file:fileId>
+      </file:getFileInfoRequest>
+   </soapenv:Body>
+</soapenv:Envelope>`;
+
+            await sendSoapRequest(soapRequest, 'getFileInfo');
+        }
+
+        // Listar archivos
+        async function listFiles() {
+            const userId = document.getElementById('userId').value.trim();
+            const page = document.getElementById('page').value;
+            const size = document.getElementById('size').value;
+
+            if (!userId) {
+                alert('Por favor ingrese un User ID');
+                return;
+            }
+
+            const soapRequest = `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" 
+                  xmlns:file="${NAMESPACE}">
+   <soapenv:Header>
+      <file:Authentication>Bearer ${getToken()}</file:Authentication>
+   </soapenv:Header>
+   <soapenv:Body>
+      <file:listFilesRequest>
+         <file:userId>${userId}</file:userId>
+         <file:page>${page}</file:page>
+         <file:size>${size}</file:size>
+      </file:listFilesRequest>
+   </soapenv:Body>
+</soapenv:Envelope>`;
+
+            await sendSoapRequest(soapRequest, 'listFiles');
+        }
+
+        // Obtener archivos por estado
+        async function getFilesByStatus() {
+            const status = document.getElementById('status').value;
+
+            const soapRequest = `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" 
+                  xmlns:file="${NAMESPACE}">
+   <soapenv:Header>
+      <file:Authentication>Bearer ${getToken()}</file:Authentication>
+   </soapenv:Header>
+   <soapenv:Body>
+      <file:getFilesByStatusRequest>
+         <file:status>${status}</file:status>
+      </file:getFilesByStatusRequest>
+   </soapenv:Body>
+</soapenv:Envelope>`;
+
+            await sendSoapRequest(soapRequest, 'getFilesByStatus');
+        }
+
+        // Obtener historial de procesamiento
+        async function getFileProcessingHistory() {
+            const fileId = document.getElementById('historyFileId').value.trim();
+            if (!fileId) {
+                alert('Por favor ingrese un File ID');
+                return;
+            }
+
+            const soapRequest = `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" 
+                  xmlns:file="${NAMESPACE}">
+   <soapenv:Header>
+      <file:Authentication>Bearer ${getToken()}</file:Authentication>
+   </soapenv:Header>
+   <soapenv:Body>
+      <file:getFileProcessingHistoryRequest>
+         <file:fileId>${fileId}</file:fileId>
+      </file:getFileProcessingHistoryRequest>
+   </soapenv:Body>
+</soapenv:Envelope>`;
+
+            await sendSoapRequest(soapRequest, 'getFileProcessingHistory');
+        }
+
+        // Enviar petición SOAP
+        async function sendSoapRequest(soapRequest, operationName) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.textContent = `Enviando petición ${operationName}...\n\n${soapRequest}`;
+
+            try {
+                const response = await fetch(SOAP_ENDPOINT, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'text/xml;charset=UTF-8',
+                        'SOAPAction': ''
+                    },
+                    body: soapRequest
+                });
+
+                const responseText = await response.text();
+                
+                if (response.ok) {
+                    responseDiv.textContent = `✓ ${operationName} - Status: ${response.status}\n\n${formatXml(responseText)}`;
+                    showStatus('connectionStatus', `Operación exitosa: ${operationName}`, 'success');
+                } else {
+                    responseDiv.textContent = `✗ ${operationName} - Status: ${response.status}\n\n${formatXml(responseText)}`;
+                    showStatus('connectionStatus', `Error en operación: ${operationName}`, 'error');
+                }
+            } catch (error) {
+                let errorMsg = error.message;
+                if (error.message.includes('CORS') || error.message.includes('fetch')) {
+                    errorMsg = `Error de CORS/Conexión: ${error.message}\n\n`;
+                    errorMsg += '💡 Soluciones:\n';
+                    errorMsg += '1. Asegúrate que el servicio SOAP esté corriendo (docker-compose ps)\n';
+                    errorMsg += '2. Recompila el SOAP service con CORS habilitado\n';
+                    errorMsg += '3. O usa los scripts PowerShell en su lugar:\n';
+                    errorMsg += '   cd infrastructure\n';
+                    errorMsg += '   .\\test-soap-with-jwt.ps1';
+                }
+                responseDiv.textContent = errorMsg;
+                showStatus('connectionStatus', `Error de conexión: ${error.message}`, 'error');
+                console.error('Error completo:', error);
+            }
+        }
+
+        // Obtener token
+        function getToken() {
+            const token = document.getElementById('jwtToken').value.trim();
+            if (!token) {
+                showStatus('connectionStatus', 'Por favor ingrese un JWT token', 'error');
+                return null;
+            }
+            return token;
+        }
+
+        // Mostrar estado
+        function showStatus(elementId, message, type) {
+            const statusDiv = document.getElementById(elementId);
+            statusDiv.className = 'status ' + type;
+            statusDiv.textContent = message;
+        }
+
+        // Formatear XML
+        function formatXml(xml) {
+            const PADDING = ' '.repeat(2);
+            const reg = /(>)(<)(\/*)/g;
+            let pad = 0;
+
+            xml = xml.replace(reg, '$1\n$2$3');
+
+            return xml.split('\n').map((node) => {
+                let indent = 0;
+                if (node.match(/.+<\/\w[^>]*>$/)) {
+                    indent = 0;
+                } else if (node.match(/^<\/\w/) && pad > 0) {
+                    pad -= 1;
+                } else if (node.match(/^<\w[^>]*[^\/]>.*$/)) {
+                    indent = 1;
+                } else {
+                    indent = 0;
+                }
+
+                const padding = PADDING.repeat(pad);
+                pad += indent;
+
+                return padding + node;
+            }).join('\n');
+        }
+    </script>
+</body>
+</html>
