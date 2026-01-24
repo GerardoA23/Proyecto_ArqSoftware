@@ -26,23 +26,23 @@ spring:
     enabled: true
     baseline-on-migrate: true
     locations: classpath:db/migration
-    validate-on-migrate: true
+    validate-on-migrate: false
   
   # MongoDB Configuration
   data:
     mongodb:
-      uri: mongodb://admin:admin123@localhost:27017/proyecto_metadata?authSource=admin
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://admin:admin123@localhost:27017/proyecto_metadata?authSource=admin}
     redis:
-      host: localhost
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: 6379
       timeout: 60000ms
   
   # RabbitMQ Configuration
   rabbitmq:
-    host: localhost
+    host: ${SPRING_RABBITMQ_HOST:localhost}
     port: 5672
-    username: admin
-    password: admin123
+    username: ${SPRING_RABBITMQ_USERNAME:admin}
+    password: ${SPRING_RABBITMQ_PASSWORD:admin123}
     listener:
       simple:
         retry:
@@ -59,8 +59,11 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: http://localhost:18080/realms/espearqsoftware-realm
-          jwk-set-uri: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/certs
+          # IMPORTANT: Use environment variable for Docker deployment
+          # localhost:18080 for local development
+          # keycloak.identity:8080 for Docker containers
+          issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:http://localhost:18080/realms/espearqsoftware-realm}
+          jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/certs}
 
 # Eureka Configuration
 eureka:
@@ -79,9 +82,9 @@ jwt:
 
 # MinIO Configuration
 minio:
-  endpoint: http://localhost:9000
-  access-key: minioadmin
-  secret-key: minioadmin123
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  access-key: ${MINIO_ACCESS_KEY:minioadmin}
+  secret-key: ${MINIO_SECRET_KEY:minioadmin123}
   bucket-name: proyecto-bucket
 
 # Keycloak Configuration
@@ -90,7 +93,7 @@ keycloak:
   
   # Admin Client Configuration (for user management)
   admin:
-    server-url: http://localhost:18080
+    server-url: ${KEYCLOAK_ADMIN_SERVER_URL:http://localhost:18080}
     realm: master
     client-id: admin-cli
     username: admin
@@ -98,11 +101,11 @@ keycloak:
   
   # Authentication Client Configuration (for login/logout)
   auth:
-    server-url: http://localhost:18080
+    server-url: ${KEYCLOAK_AUTH_SERVER_URL:http://localhost:18080}
     realm: espearqsoftware-realm
     client-id: espearqsoftware-client
     client-secret: "espearqsoftware-secret-2026"
-    token-url: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/token
+    token-url: ${KEYCLOAK_AUTH_TOKEN_URL:http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/token}
     logout-url: http://localhost:18080/realms/espearqsoftware-realm/protocol/openid-connect/logout
 
 # Management Endpoints

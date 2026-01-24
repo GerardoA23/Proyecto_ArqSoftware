@@ -22,6 +22,8 @@ public class FileMetadata {
     @Id
     private String id;
 
+    private String fileId; // Reference to PostgreSQL FileEntity
+    
     private String fileName;
     
     private String originalFileName;
@@ -36,11 +38,70 @@ public class FileMetadata {
     
     private String uploadedBy;
     
+    // ============ Extracted Metadata ============
+    
     private Map<String, Object> customMetadata;
+    
+    // Image metadata (EXIF)
+    private ImageMetadata imageMetadata;
+    
+    // Document metadata (PDF, DOCX)
+    private DocumentMetadata documentMetadata;
+    
+    // Video metadata
+    private VideoMetadata videoMetadata;
     
     @CreatedDate
     private LocalDateTime createdAt;
     
     @LastModifiedDate
     private LocalDateTime updatedAt;
+    
+    private LocalDateTime extractedAt;
+    
+    // ============ Nested Classes ============
+    
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ImageMetadata {
+        private Integer width;
+        private Integer height;
+        private String cameraModel;
+        private String dateTimeTaken;
+        private Double latitude;
+        private Double longitude;
+        private String orientation;
+        private Integer dpi;
+    }
+    
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DocumentMetadata {
+        private String author;
+        private String title;
+        private String subject;
+        private String keywords;
+        private Integer pageCount;
+        private String creationDate;
+        private String modificationDate;
+        private String producer;
+        private String creator;
+    }
+    
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class VideoMetadata {
+        private Integer durationSeconds;
+        private String codec;
+        private Integer width;
+        private Integer height;
+        private Double frameRate;
+        private Long bitrate;
+    }
 }

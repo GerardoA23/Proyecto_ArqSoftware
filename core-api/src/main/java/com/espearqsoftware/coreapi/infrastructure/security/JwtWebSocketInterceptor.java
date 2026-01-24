@@ -61,10 +61,13 @@ public class JwtWebSocketInterceptor implements ChannelInterceptor {
         // Try to get token from Authorization header
         List<String> authHeaders = accessor.getNativeHeader("Authorization");
         if (authHeaders != null && !authHeaders.isEmpty()) {
-            String bearerToken = authHeaders.get(0);
-            if (bearerToken.startsWith("Bearer ")) {
-                return bearerToken.substring(7);
+            String token = authHeaders.get(0);
+            // Handle both "Bearer <token>" and just "<token>"
+            if (token.startsWith("Bearer ")) {
+                return token.substring(7);
             }
+            // If no "Bearer " prefix, assume it's the raw token
+            return token;
         }
 
         // Try to get token from custom header (for compatibility)

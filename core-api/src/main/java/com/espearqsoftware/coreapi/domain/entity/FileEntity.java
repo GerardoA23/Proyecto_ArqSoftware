@@ -61,6 +61,26 @@ public class FileEntity {
     @Column(name = "tags", length = 500)
     private String tags;
 
+    // ============ Pipeline Fields ============
+    
+    @Column(name = "original_url", length = 500)
+    private String originalUrl;
+    
+    @Column(name = "encrypted_url", length = 500)
+    private String encryptedUrl;
+    
+    @Column(name = "encrypted_aes_key", columnDefinition = "text")
+    private String encryptedAesKey;
+    
+    @Column(name = "processing_started_at")
+    private LocalDateTime processingStartedAt;
+    
+    @Column(name = "processing_completed_at")
+    private LocalDateTime processingCompletedAt;
+    
+    @Column(name = "current_pipeline_stage", length = 50)
+    private String currentPipelineStage;
+
     // ============ Lifecycle ============
     @PrePersist
     protected void onCreate() {
@@ -91,5 +111,21 @@ public class FileEntity {
 
     public boolean isFailed() {
         return status == FileStatus.FAILED;
+    }
+    
+    public void markAsProcessing(String stage) {
+        this.status = FileStatus.PROCESSING;
+        this.currentPipelineStage = stage;
+        if (this.processingStartedAt == null) {
+            this.processingStartedAt = LocalDateTime.now();
+        }
+    }
+    
+    public void markCompletedWithUrls(String originalUrl, String encryptedUrl) {
+        this.status = FileStatus.COMPLETED;
+        this.originalUrl = originalUrl;
+        this.encryptedUrl = encryptedUrl;
+        this.processingCompletedAt = LocalDateTime.now();
+        this.currentPipelineStage = "COMPLETED";
     }
 }

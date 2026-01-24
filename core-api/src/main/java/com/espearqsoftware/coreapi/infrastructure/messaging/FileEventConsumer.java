@@ -19,29 +19,30 @@ public class FileEventConsumer {
 
     /**
      * Listen for file processing events and broadcast to all connected clients
+     * DISABLED: This listener was consuming messages meant for metadata-extractor
      */
-    @RabbitListener(queues = RabbitMQConfig.FILE_PROCESSING_QUEUE)
-    public void handleFileProcessingEvent(FileEventMessage message) {
-        log.info("Received file processing event: fileId={}, userId={}", 
-                message.getFileId(), message.getUserId());
-
-        try {
-            // Broadcast to all subscribers on /topic/file/notifications
-            messagingTemplate.convertAndSend("/topic/file/notifications", message);
-
-            // Send to specific user
-            messagingTemplate.convertAndSendToUser(
-                    message.getUserId(),
-                    "/queue/notifications",
-                    message
-            );
-
-            log.info("Broadcasted file processing notification: fileId={}", message.getFileId());
-
-        } catch (Exception e) {
-            log.error("Error broadcasting file processing notification: {}", e.getMessage(), e);
-        }
-    }
+    // @RabbitListener(queues = RabbitMQConfig.FILE_PROCESSING_QUEUE)
+    // public void handleFileProcessingEvent(FileEventMessage message) {
+    //     log.info("Received file processing event: fileId={}, userId={}", 
+    //             message.getFileId(), message.getUserId());
+    //
+    //     try {
+    //         // Broadcast to all subscribers on /topic/file/notifications
+    //         messagingTemplate.convertAndSend("/topic/file/notifications", message);
+    //
+    //         // Send to specific user
+    //         messagingTemplate.convertAndSendToUser(
+    //                 message.getUserId(),
+    //                 "/queue/notifications",
+    //                 message
+    //         );
+    //
+    //         log.info("Broadcasted file processing notification: fileId={}", message.getFileId());
+    //
+    //     } catch (Exception e) {
+    //         log.error("Error broadcasting file processing notification: {}", e.getMessage(), e);
+    //     }
+    // }
 
     /**
      * Listen for file notifications queue and broadcast to all connected clients

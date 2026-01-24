@@ -69,18 +69,20 @@ public class FileService {
                 .userId(userId)
                 .fileData(fileData)
                 .hash(hash)
-                .status(FileStatus.COMPLETED)
+                .status(FileStatus.PENDING) // Changed to PENDING to start pipeline
                 .description(request.getDescription())
                 .tags(request.getTags())
                 .uploadDate(LocalDateTime.now())
+                .currentPipelineStage("UPLOADED")
                 .build();
 
         FileEntity saved = fileRepository.save(file);
 
-        // Publish event to RabbitMQ
-        publishFileUploadedEvent(saved);
+        // Publish event to RabbitMQ to start pipeline
+        publishFileToPipeline(saved);
 
-        log.info("File uploaded successfully: fileId={}, size={} bytes", saved.getId(), saved.getSize());
+        log.info("File uploaded successfully: fileId={}, size={} bytes, pipeline started", 
+                saved.getId(), saved.getSize());
 
         return mapToUploadResponse(saved);
     }
@@ -179,6 +181,40 @@ public class FileService {
         }
     }
 
+    /**
+     * Publishes file to pipeline for processing.
+     * This is the new pipeline flow starting at METADATA_EXTRACTION stage.
+     */
+    private void publishFileToPipeline(FileEntity file) {
+        // Use FileProcessingMessage DTO for pipeline
+        com.espearqsoftware.coreapi.application.dto.pipeline.FileProcessingMessage message = 
+            com.espearqsoftware.coreapi.application.dto.pipeline.FileProcessingMessage.builder()
+                .fileId(file.getId())
+                .userId(file.getUserId())
+                .filename(file.getFilename())
+                .contentType(file.getContentType())
+                .size(file.getSize())
+                .stage("METADATA_EXTRACTION")
+                .retryCount(0)
+                .timestamp(LocalDateTime.now())
+                .build();
+
+        rabbitTemplate.convertAndSend(
+                RabbitMQConfig.FILE_EXCHANGE,
+                RabbitMQConfig.FILE_PROCESSING_ROUTING_KEY,
+                message
+        );
+
+        log.info("Published file to pipeline: fileId={}, stage=METADATA_EXTRACTION", file.getId());
+    }
+    
+    /**
+     * Legacy method kept for backward compatibility with notifications.
+     * This method will be used by the final pipeline stage to notify clients.
+     * @deprecated Kept for future notification flow after pipeline completion
+     */
+    @Deprecated
+    @SuppressWarnings("unused")
     private void publishFileUploadedEvent(FileEntity file) {
         FileEventMessage message = FileEventMessage.builder()
                 .fileId(file.getId())
@@ -192,11 +228,11 @@ public class FileService {
 
         rabbitTemplate.convertAndSend(
                 RabbitMQConfig.FILE_EXCHANGE,
-                RabbitMQConfig.FILE_PROCESSING_ROUTING_KEY,
+                RabbitMQConfig.FILE_NOTIFICATIONS_ROUTING_KEY,
                 message
         );
 
-        log.info("Published file uploaded event: fileId={}", file.getId());
+        log.info("Published file uploaded notification: fileId={}", file.getId());
     }
 
     private FileUploadResponse mapToUploadResponse(FileEntity file) {

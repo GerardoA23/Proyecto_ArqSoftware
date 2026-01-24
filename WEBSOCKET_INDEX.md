@@ -2,15 +2,14 @@
 
 ## 🎯 Guías Principales
 
-### 1. [🚀 QUICKSTART_WEBSOCKET.md](QUICKSTART_WEBSOCKET.md)
-**Inicio Rápido - Lee esto primero**
+### 1. [🚀 DOCKER_QUICKSTART.md](DOCKER_QUICKSTART.md)
+**Inicio Rápido con Docker - Lee esto primero**
 
 Aprende a:
-- Iniciar RabbitMQ
-- Obtener tu JWT token
-- Conectar al WebSocket
-- Subir tu primer archivo
-- Ver notificaciones en tiempo real
+- Iniciar toda la infraestructura con un comando
+- Iniciar todos los microservicios
+- Probar el sistema de archivos
+- Ver consolas de administración
 
 **Tiempo estimado**: 10 minutos
 **Nivel**: Principiante
@@ -37,24 +36,7 @@ Contenido:
 
 ---
 
-### 3. [✅ WEBSOCKET_IMPLEMENTATION_SUMMARY.md](WEBSOCKET_IMPLEMENTATION_SUMMARY.md)
-**Resumen Ejecutivo**
-
-Contenido:
-- Lista de características implementadas
-- Archivos creados (28 archivos)
-- Flujo de trabajo completo
-- Endpoints disponibles
-- Configuraciones realizadas
-- Checklist de funcionalidades
-- Métricas del proyecto
-
-**Tiempo estimado**: 10 minutos
-**Nivel**: Todos
-
----
-
-### 4. [❓ WEBSOCKET_FAQ.md](WEBSOCKET_FAQ.md)
+### 3. [❓ WEBSOCKET_FAQ.md](WEBSOCKET_FAQ.md)
 **Preguntas Frecuentes**
 
 Respuestas a:
@@ -88,24 +70,23 @@ Características:
 
 ---
 
-### 6. [🐰 infrastructure/start-rabbitmq.ps1](infrastructure/start-rabbitmq.ps1)
-**Script de Inicio de RabbitMQ**
+### 5. [🐳 infrastructure/start-proyecto-completo.ps1](infrastructure/start-proyecto-completo.ps1)
+**Script de Inicio Completo**
 
 Ejecuta:
 ```powershell
 cd infrastructure
-.\start-rabbitmq.ps1
+.\start-proyecto-completo.ps1
 ```
 
 Hace:
-- Verifica Docker
-- Crea/inicia contenedor RabbitMQ
-- Configura puertos
-- Abre Management Console
+- Inicia toda la infraestructura (PostgreSQL, MongoDB, RabbitMQ, Redis, MinIO, Keycloak)
+- Inicia todos los microservicios
+- Muestra estado y URLs
 
 ---
 
-## 📂 Estructura del Código
+## 📂 Guías del Proyecto
 
 ### Domain Layer (Dominio)
 ```

@@ -1,0 +1,47 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: metadata-extractor-service
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/espearqsoftware_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  
+  data:
+    mongodb:
+      uri: mongodb://admin:admin123@localhost:27017/metadata_db?replicaSet=rs0&authSource=admin
+  
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: admin
+    password: admin123
+    listener:
+      simple:
+        retry:
+          enabled: true
+          initial-interval: 3000
+          max-attempts: 3
+          multiplier: 2.0
+          max-interval: 10000
+        acknowledge-mode: auto
+        prefetch: 1
+
+logging:
+  level:
+    root: INFO
+    com.espearqsoftware.metadataextractor: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

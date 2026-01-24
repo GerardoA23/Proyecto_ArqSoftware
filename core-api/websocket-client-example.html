@@ -133,12 +133,13 @@
                 return;
             }
 
+            // Use the SockJS endpoint
             const socket = new SockJS('http://localhost:8081/ws/upload');
             stompClient = Stomp.over(socket);
 
-            // Add JWT token to headers
+            // Add JWT token to headers (SockJS will pass it in the CONNECT frame)
             const headers = {
-                'Authorization': 'Bearer ' + jwtToken
+                'Authorization': jwtToken  // Send just the token, backend adds "Bearer " if needed
             };
 
             stompClient.connect(headers, function(frame) {

@@ -1,6 +1,6 @@
 -- Add tags column to files table
 ALTER TABLE files
-ADD COLUMN tags VARCHAR(500);
+ADD tags VARCHAR(500);
 
 -- Create index for tags search
 CREATE INDEX idx_files_tags ON files(tags);

@@ -131,6 +131,171 @@ services:
     networks:
       - app-network
 
+  # ============ MICROSERVICES ============
+  
+  # Core API
+  core-api:
+    build:
+      context: ../core-api
+      dockerfile: Dockerfile
+    container_name: core-api.service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis.cache
+      SPRING_DATA_REDIS_PASSWORD: redis123
+      SPRING_RABBITMQ_HOST: rabbitmq.message
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin123
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:18080/realms/espearqsoftware-realm
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak.identity:8080/realms/espearqsoftware-realm/protocol/openid-connect/certs
+      KEYCLOAK_ADMIN_SERVER_URL: http://keycloak.identity:8080
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak.identity:8080
+      KEYCLOAK_AUTH_TOKEN_URL: http://keycloak.identity:8080/realms/espearqsoftware-realm/protocol/openid-connect/token
+      MINIO_ENDPOINT: http://minio.storage:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - db-postgresql
+      - db-mongo
+      - redis-cache
+      - message-rabbitmq
+      - identity-keycloak
+      - minio-storage
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Metadata Extractor Service
+  metadata-extractor:
+    build:
+      context: ../metadata-extractor-service
+      dockerfile: Dockerfile
+    container_name: metadata-extractor.service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      SPRING_DATA_MONGODB_URI: mongodb://admin:admin123@mongo.db:27017/proyecto_metadata?authSource=admin
+      SPRING_RABBITMQ_HOST: rabbitmq.message
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin123
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - db-postgresql
+      - db-mongo
+      - message-rabbitmq
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Hash Generator Service
+  hash-generator:
+    build:
+      context: ../hash-generator-service
+      dockerfile: Dockerfile
+    container_name: hash-generator.service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      SPRING_RABBITMQ_HOST: rabbitmq.message
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin123
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - db-postgresql
+      - message-rabbitmq
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Encryptor Service
+  encryptor:
+    build:
+      context: ../encryptor-service
+      dockerfile: Dockerfile
+    container_name: encryptor.service
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      SPRING_RABBITMQ_HOST: rabbitmq.message
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin123
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - db-postgresql
+      - message-rabbitmq
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8084/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # MinIO Uploader Service
+  minio-uploader:
+    build:
+      context: ../minio-uploader-service
+      dockerfile: Dockerfile
+    container_name: minio-uploader.service
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres.db:5432/proyecto_db
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      SPRING_RABBITMQ_HOST: rabbitmq.message
+      SPRING_RABBITMQ_USERNAME: admin
+      SPRING_RABBITMQ_PASSWORD: admin123
+      MINIO_ENDPOINT: http://minio.storage:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+      MINIO_ORIGINAL_BUCKET: original-files
+      MINIO_ENCRYPTED_BUCKET: encrypted-files
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - db-postgresql
+      - message-rabbitmq
+      - minio-storage
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8085/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
 networks:
   app-network:
     name: proyecto-network

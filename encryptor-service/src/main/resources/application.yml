@@ -1,0 +1,36 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: encryptor-service
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/espearqsoftware_db
+    username: postgres
+    password: postgres
+  
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+  
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: admin
+    password: admin123
+    listener:
+      simple:
+        retry:
+          enabled: true
+          initial-interval: 3000
+          max-attempts: 3
+          multiplier: 2.0
+        acknowledge-mode: auto
+        prefetch: 1
+
+logging:
+  level:
+    root: INFO
+    com.espearqsoftware: DEBUG

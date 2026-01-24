@@ -77,16 +77,39 @@ cd ..
 mvn clean install -DskipTests
 ```
 
-### 5. Ejecutar los Servicios
+### 5. Iniciar Todo el Sistema (Recomendado)
 
-**Opción A: Ejecutar todos los servicios manualmente**
+**Con Docker - Un solo comando para TODO:**
+
+```powershell
+cd infrastructure
+.\start-proyecto-completo.ps1
+```
+
+Este script inicia:
+- ✅ Toda la infraestructura (PostgreSQL, MongoDB, Redis, RabbitMQ, MinIO, Keycloak)
+- ✅ Todos los microservicios (core-api + 4 servicios pipeline)
+- ✅ Health checks y estado del sistema
+
+**Detener todo:**
+
+```powershell
+cd infrastructure
+.\stop-proyecto-completo.ps1
+```
+
+---
+
+### 5b. Opción Alternativa: Maven (Sin Docker para microservicios)
+
+Si prefieres ejecutar los microservicios con Maven localmente:
 
 ```bash
 # Terminal 1 - Eureka Server
 cd eureka-server
 mvn spring-boot:run
 
-# Terminal 2 - API Gateway (esperar que Eureka esté listo)
+# Terminal 2 - API Gateway
 cd api-gateway
 mvn spring-boot:run
 
@@ -95,15 +118,9 @@ cd core-api
 mvn spring-boot:run
 ```
 
-**Opción B: Ejecutar con script (Windows PowerShell)**
+> ⚠️ **Nota:** Aún necesitas la infraestructura (PostgreSQL, MongoDB, etc.) corriendo en Docker.
 
-```powershell
-# En la raíz del proyecto
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd eureka-server; mvn spring-boot:run"
-Start-Sleep -Seconds 30
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd api-gateway; mvn spring-boot:run"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd core-api; mvn spring-boot:run"
-```
+---
 
 ### 6. Verificar Servicios
 
