@@ -7,9 +7,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Map;
@@ -99,9 +101,18 @@ public class KeycloakAuthenticationService {
 
             throw new RuntimeException("Failed to login: Invalid response from Keycloak");
 
+        } catch (HttpClientErrorException.Unauthorized e) {
+            log.error("Invalid credentials for user {}", request.getUsername());
+            throw new BadCredentialsException("Invalid username or password");
+        } catch (HttpClientErrorException e) {
+            log.error("HTTP error during login for user {}: {} - {}", 
+                request.getUsername(), e.getStatusCode(), e.getMessage());
+            throw new BadCredentialsException("Authentication failed: " + e.getMessage());
+        } catch (BadCredentialsException e) {
+            throw e; // Re-throw to be caught by GlobalExceptionHandler
         } catch (Exception e) {
             log.error("Error during login for user {}: {}", request.getUsername(), e.getMessage(), e);
-            throw new RuntimeException("Authentication failed: " + e.getMessage());
+            throw new RuntimeException("Authentication service unavailable. Please try again later.");
         }
     }
 
