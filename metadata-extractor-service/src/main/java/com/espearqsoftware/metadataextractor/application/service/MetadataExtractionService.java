@@ -34,14 +34,13 @@ public class MetadataExtractionService {
     public void extractAndSaveMetadata(FileProcessingMessage message) {
         long startTime = System.currentTimeMillis();
         
-        // Create processing log - TEMPORARILY DISABLED
-        // FileProcessingLog processingLog = FileProcessingLog.builder()
-        //         .fileId(message.getFileId())
-        //         .stage("METADATA_EXTRACTION")
-        //         .status(FileProcessingLog.ProcessingStatus.IN_PROGRESS)
-        //         .retryCount(message.getRetryCount() != null ? message.getRetryCount() : 0)
-        //         .build();
-        // processingLog = processingLogRepository.save(processingLog);
+        FileProcessingLog processingLog = FileProcessingLog.builder()
+                .fileId(message.getFileId())
+                .stage("METADATA_EXTRACTION")
+                .status(FileProcessingLog.ProcessingStatus.IN_PROGRESS)
+                .retryCount(message.getRetryCount() != null ? message.getRetryCount() : 0)
+                .build();
+        processingLog = processingLogRepository.save(processingLog);
 
         try {
             // Fetch file from PostgreSQL
@@ -64,15 +63,21 @@ public class MetadataExtractionService {
             // Save to MongoDB
             fileMetadataRepository.save(fileMetadata);
 
-            // Mark processing log as success - DISABLED
-            // processingLog.markAsCompleted();
-            // processingLogRepository.save(processingLog);
+            // Mark processing log as success
+            long time = System.currentTimeMillis() - startTime;
+            int fieldCount = extractedMetadata != null ? extractedMetadata.size() : 0;
+            String successMessage = String.format("Extracted %d metadata fields", fieldCount);
+            processingLog.markAsCompleted(successMessage);
+            processingLog.setProcessingTimeMs(time);
+            processingLogRepository.save(processingLog);
 
             log.info("Metadata extraction successful: fileId={}", message.getFileId());
 
         } catch (Exception e) {
-            // processingLog.markAsFailed(e.getMessage(), getStackTrace(e));
-            // processingLogRepository.save(processingLog);
+            long time = System.currentTimeMillis() - startTime;
+            processingLog.markAsFailed(e.getMessage(), getStackTrace(e));
+            processingLog.setProcessingTimeMs(time);
+            processingLogRepository.save(processingLog);
 
             log.error("Metadata extraction failed: fileId={}, error={}", 
                     message.getFileId(), e.getMessage());

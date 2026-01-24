@@ -35,11 +35,11 @@ public class FileProcessingLog {
     @Column(name = "processing_time_ms")
     private Long processingTimeMs;
 
-    @Column(name = "error_message", length = 500)
-    private String errorMessage;
+    @Column(name = "message", columnDefinition = "TEXT")
+    private String message;
 
-    @Column(name = "stack_trace", columnDefinition = "TEXT")
-    private String stackTrace;
+    @Column(name = "error_details", columnDefinition = "TEXT")
+    private String errorDetails;
 
     @Column(name = "retry_count")
     @Builder.Default
@@ -64,11 +64,16 @@ public class FileProcessingLog {
         }
     }
 
+    public void markAsCompleted(String message) {
+        markAsCompleted();
+        this.message = message;
+    }
+
     public void markAsFailed(String errorMessage, String stackTrace) {
         this.completedAt = LocalDateTime.now();
         this.status = ProcessingStatus.FAILED;
-        this.errorMessage = errorMessage != null && errorMessage.length() > 500 ? errorMessage.substring(0, 500) : errorMessage;
-        this.stackTrace = stackTrace != null && stackTrace.length() > 2000 ? stackTrace.substring(0, 2000) : stackTrace;
+        this.message = errorMessage != null && errorMessage.length() > 500 ? errorMessage.substring(0, 500) : errorMessage;
+        this.errorDetails = stackTrace != null && stackTrace.length() > 2000 ? stackTrace.substring(0, 2000) : stackTrace;
         if (this.createdAt != null) {
             this.processingTimeMs = java.time.Duration.between(this.createdAt, this.completedAt).toMillis();
         }
