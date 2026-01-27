@@ -25,8 +25,6 @@ public class JwtWebSocketInterceptor implements ChannelInterceptor {
 
     private final JwtDecoder jwtDecoder;
 
-    // ============ Interceptor Methods ============
-
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
@@ -41,36 +39,28 @@ public class JwtWebSocketInterceptor implements ChannelInterceptor {
                     UsernamePasswordAuthenticationToken authentication = createAuthentication(jwt);
                     accessor.setUser(authentication);
                     
-                    log.info("WebSocket connection authenticated for user: {}", jwt.getSubject());
                 } catch (JwtException e) {
-                    log.error("JWT validation failed: {}", e.getMessage());
-                    throw new RuntimeException("Invalid JWT token", e);
+                    throw new RuntimeException("Token JWT inválido", e);
                 }
             } else {
-                log.warn("No JWT token found in WebSocket connection");
-                throw new RuntimeException("Authentication required");
+                log.warn("No se proporcionó token JWT en la conexión WebSocket");
+                throw new RuntimeException("Autenticación requerida");
             }
         }
 
         return message;
     }
 
-    // ============ Private Methods ============
-
     private String extractToken(StompHeaderAccessor accessor) {
-        // Try to get token from Authorization header
         List<String> authHeaders = accessor.getNativeHeader("Authorization");
         if (authHeaders != null && !authHeaders.isEmpty()) {
             String token = authHeaders.get(0);
-            // Handle both "Bearer <token>" and just "<token>"
             if (token.startsWith("Bearer ")) {
                 return token.substring(7);
             }
-            // If no "Bearer " prefix, assume it's the raw token
             return token;
         }
 
-        // Try to get token from custom header (for compatibility)
         List<String> tokenHeaders = accessor.getNativeHeader("X-Authorization");
         if (tokenHeaders != null && !tokenHeaders.isEmpty()) {
             return tokenHeaders.get(0);
@@ -80,14 +70,11 @@ public class JwtWebSocketInterceptor implements ChannelInterceptor {
     }
 
     private UsernamePasswordAuthenticationToken createAuthentication(Jwt jwt) {
-        String username = jwt.getClaimAsString("preferred_username");
-        if (username == null) {
-            username = jwt.getSubject();
-        }
-
+        String keycloakId = jwt.getSubject();
+        
         List<SimpleGrantedAuthority> authorities = extractAuthorities(jwt);
 
-        return new UsernamePasswordAuthenticationToken(username, null, authorities);
+        return new UsernamePasswordAuthenticationToken(keycloakId, null, authorities);
     }
 
     private List<SimpleGrantedAuthority> extractAuthorities(Jwt jwt) {

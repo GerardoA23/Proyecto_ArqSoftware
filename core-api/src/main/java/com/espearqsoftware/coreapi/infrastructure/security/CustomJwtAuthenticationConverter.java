@@ -18,9 +18,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Custom JWT Authentication Converter
- * 
- * Loads user roles from database and adds them as GrantedAuthorities
+ * Autenticación personalizada para JWT que carga roles de usuario desde la base de datos
  */
 @Component
 @ConditionalOnProperty(
@@ -42,25 +40,19 @@ public class CustomJwtAuthenticationConverter implements Converter<Jwt, Abstract
     private Collection<GrantedAuthority> extractAuthorities(Jwt jwt) {
         Set<GrantedAuthority> authorities = new HashSet<>();
 
-        // Extract username from JWT (Keycloak uses 'preferred_username')
         String username = jwt.getClaimAsString("preferred_username");
         
         if (username != null) {
-            log.debug("Loading roles for user: {}", username);
             
-            // Load user from database with roles
             userRepository.findByUsername(username).ifPresent(user -> {
-                // Convert roles to Spring Security authorities
                 Set<GrantedAuthority> roleAuthorities = user.getRoles().stream()
                     .map(role -> new SimpleGrantedAuthority("ROLE_" + role.getName()))
                     .collect(Collectors.toSet());
                 
                 authorities.addAll(roleAuthorities);
-                log.debug("User {} has roles: {}", username, roleAuthorities);
             });
         }
 
-        // Also include default scope authorities from JWT
         Collection<String> scopes = jwt.getClaimAsStringList("scope");
         if (scopes != null) {
             Set<GrantedAuthority> scopeAuthorities = scopes.stream()

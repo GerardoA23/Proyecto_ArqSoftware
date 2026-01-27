@@ -17,10 +17,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 import java.time.Duration;
 
 /**
- * Redis Cache Configuration
- * 
- * Configures Redis cache with proper Jackson serialization
- * supporting Java 8 date/time types (LocalDateTime, etc.)
+ * Configuración de Redis cache
  */
 @Configuration
 @EnableCaching
@@ -28,7 +25,6 @@ public class RedisCacheConfig {
 
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
-        // Configure ObjectMapper with JavaTimeModule for LocalDateTime support
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.registerModule(new JavaTimeModule());
         objectMapper.activateDefaultTyping(

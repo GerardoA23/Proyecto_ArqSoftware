@@ -632,6 +632,38 @@ services:
       retries: 5
       start_period: 60s
 
+  # ============================================
+  # Frontend Application
+  # ============================================
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+        VITE_WS_URL: ws://localhost:8081/ws
+        VITE_APP_TITLE: ${VITE_APP_TITLE:-Sistema de Gestión de Archivos}
+        VITE_MAX_FILE_SIZE: ${VITE_MAX_FILE_SIZE:-104857600}
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:-http://localhost:18080}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-espearqsoftware-realm}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-espearqsoftware-client}
+    container_name: frontend.app
+    ports:
+      - "3001:80"
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - core-api-1
+      - core-api-2
+      - core-api-3
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
 networks:
   app-network:
     name: proyecto-network

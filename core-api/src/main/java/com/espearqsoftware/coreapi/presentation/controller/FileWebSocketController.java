@@ -3,6 +3,9 @@ package com.espearqsoftware.coreapi.presentation.controller;
 import com.espearqsoftware.coreapi.application.dto.file.FileListResponse;
 import com.espearqsoftware.coreapi.application.dto.file.FileUploadRequest;
 import com.espearqsoftware.coreapi.application.dto.file.FileUploadResponse;
+import com.espearqsoftware.coreapi.application.dto.file.FileShareRequest;
+import com.espearqsoftware.coreapi.application.dto.file.FileShareResponse;
+import com.espearqsoftware.coreapi.application.dto.file.FileSharedNotification;
 import com.espearqsoftware.coreapi.application.service.FileService;
 import com.espearqsoftware.coreapi.infrastructure.security.UserContextService;
 import jakarta.validation.Valid;
@@ -27,78 +30,61 @@ public class FileWebSocketController {
     private final FileService fileService;
     private final UserContextService userContextService;
     private final SimpMessagingTemplate messagingTemplate;
-
-    // ============ WebSocket Handlers ============
+    private final com.espearqsoftware.coreapi.application.service.UserService userService;
 
     /**
-     * Handle file upload via WebSocket
-     * Endpoint: /app/file/upload
-     * Response: /topic/file/uploaded
+     * Maneja la subida de archivos via WebSocket
      */
     @MessageMapping("/file/upload")
     @SendTo("/topic/file/uploaded")
     public FileUploadResponse uploadFile(@Valid FileUploadRequest request, Principal principal) {
-        log.info("WebSocket file upload request from user: {}", principal.getName());
 
         try {
             String userId = extractUserId(principal);
             FileUploadResponse response = fileService.uploadFile(request, userId);
 
-            log.info("File uploaded successfully via WebSocket: fileId={}", response.getFileId());
+            log.info("Archivo subido exitosamente via WebSocket: fileId={}", response.getFileId());
             return response;
 
         } catch (Exception e) {
-            log.error("Error uploading file via WebSocket: {}", e.getMessage(), e);
+            log.error("Error subiendo archivo via WebSocket: {}", e.getMessage(), e);
             throw e;
         }
     }
 
     /**
-     * Get user files list
-     * Endpoint: /app/file/list
-     * Response: /user/queue/files
+     * Obtiene la lista de archivos del usuario
      */
     @MessageMapping("/file/list")
     public void getUserFiles(SimpMessageHeaderAccessor headerAccessor, Principal principal) {
-        log.info("WebSocket request to list files from user: {}", principal.getName());
 
         try {
             String userId = extractUserId(principal);
             List<FileListResponse> files = fileService.getAllUserFiles(userId);
 
-            // Send response to specific user
             messagingTemplate.convertAndSendToUser(
                     principal.getName(),
                     "/queue/files",
                     files
             );
 
-            log.info("Sent {} files to user via WebSocket", files.size());
+            log.info("Enviados {} archivos al usuario via WebSocket", files.size());
 
         } catch (Exception e) {
-            log.error("Error listing files via WebSocket: {}", e.getMessage(), e);
-            sendErrorToUser(principal.getName(), "Error fetching files: " + e.getMessage());
+            log.error("Error listando archivos via WebSocket: {}", e.getMessage(), e);
+            sendErrorToUser(principal.getName(), "Error obteniendo archivos: " + e.getMessage());
         }
     }
 
     /**
-     * Get file statistics
-     * Endpoint: /app/file/stats
-     * Response: /user/queue/stats
+     * Obtiene estadísticas de archivos del usuario
      */
     @MessageMapping("/file/stats")
     public void getFileStats(Principal principal) {
-        log.info("WebSocket request for file stats from user: {}", principal.getName());
 
         try {
             String userId = extractUserId(principal);
-            long fileCount = fileService.getUserFileCount(userId);
-            long totalSize = fileService.getUserTotalFileSize(userId);
-
-            Map<String, Object> stats = new HashMap<>();
-            stats.put("fileCount", fileCount);
-            stats.put("totalSize", totalSize);
-            stats.put("totalSizeMB", totalSize / (1024.0 * 1024.0));
+            Map<String, Object> stats = fileService.getUserFileStats(userId);
 
             messagingTemplate.convertAndSendToUser(
                     principal.getName(),
@@ -106,21 +92,109 @@ public class FileWebSocketController {
                     stats
             );
 
-            log.info("Sent file stats to user via WebSocket: {} files, {} bytes", fileCount, totalSize);
+            log.info("Enviadas estadísticas de archivos al usuario via WebSocket: {} archivos, {} bytes", 
+                    stats.get("totalFiles"), stats.get("totalSize"));
 
         } catch (Exception e) {
-            log.error("Error getting file stats via WebSocket: {}", e.getMessage(), e);
-            sendErrorToUser(principal.getName(), "Error fetching stats: " + e.getMessage());
+            log.error("Error obteniendo estadísticas de archivos via WebSocket: {}", e.getMessage(), e);
+            sendErrorToUser(principal.getName(), "Error obteniendo estadísticas: " + e.getMessage());
         }
     }
 
-    // ============ Private Methods ============
+    /**
+     * Comparte archivo con otros usuarios
+     */
+    @MessageMapping("/file/share")
+    public void shareFile(@Valid FileShareRequest request, Principal principal) {
+        log.info("Solicitud de compartición de archivo via WebSocket del usuario: {} - fileId: {}, destinatarios: {}", 
+                principal.getName(), request.getFileId(), request.getRecipientUsernames());
+
+        try {
+            String userId = extractUserId(principal);
+            
+            var fileMetadata = fileService.getFileById(request.getFileId().toString());
+            if (fileMetadata == null) {
+                sendErrorToUser(principal.getName(), "Archivo no encontrado: " + request.getFileId());
+                return;
+            }
+
+            // Obtener datos del remitente una sola vez
+            String senderKeycloakId = principal.getName();
+            var senderUser = userService.getUserByKeycloakId(senderKeycloakId);
+            
+            String senderFullName = null;
+            if (senderUser.getFirstName() != null && senderUser.getLastName() != null) {
+                senderFullName = senderUser.getFirstName() + " " + senderUser.getLastName();
+            } else if (senderUser.getFirstName() != null) {
+                senderFullName = senderUser.getFirstName();
+            } else if (senderUser.getLastName() != null) {
+                senderFullName = senderUser.getLastName();
+            } else {
+                senderFullName = senderUser.getUsername();
+            }
+
+            // Enviar notificaciones en tiempo real solo a usuarios conectados
+            for (String recipientUsername : request.getRecipientUsernames()) {
+                try {
+                    var recipientUser = userService.getUserByUsername(recipientUsername);
+                    String recipientKeycloakId = recipientUser.getKeycloakId();
+                    
+                    log.info("Enviando notificación en tiempo real al usuario: {} (keycloakId: {})", 
+                            recipientUsername, recipientKeycloakId);
+
+                    FileSharedNotification notification = FileSharedNotification.builder()
+                            .fileId(request.getFileId())
+                            .filename(fileMetadata.getFilename())
+                            .contentType(fileMetadata.getContentType())
+                            .size(fileMetadata.getSize())
+                            .sharedBy(senderFullName)
+                            .sharedByEmail(senderUser.getEmail())
+                            .message(request.getMessage())
+                            .sharedAt(java.time.LocalDateTime.now())
+                            .category(null)
+                            .build();
+
+                    messagingTemplate.convertAndSendToUser(
+                            recipientKeycloakId,
+                            "/queue/shared-files",
+                            notification
+                    );
+
+                    log.info("Notificación en tiempo real enviada al usuario: {}", recipientUsername);
+                } catch (Exception e) {
+                    log.warn("No se pudo enviar la notificación al usuario {} (no conectado o error): {}", 
+                            recipientUsername, e.getMessage());
+                }
+            }
+
+            FileShareResponse response = FileShareResponse.builder()
+                    .fileId(request.getFileId())
+                    .filename(fileMetadata.getFilename())
+                    .sharedBy(principal.getName())
+                    .sharedWith(request.getRecipientUsernames())
+                    .message(request.getMessage())
+                    .sharedAt(java.time.LocalDateTime.now())
+                    .success(true)
+                    .build();
+
+            messagingTemplate.convertAndSendToUser(
+                    principal.getName(),
+                    "/queue/share-result",
+                    response
+            );
+
+            log.info("Archivo compartido exitosamente: {} con {} usuarios", 
+                    fileMetadata.getFilename(), request.getRecipientUsernames().size());
+
+        } catch (Exception e) {
+            log.error("Error compartiendo archivo via WebSocket: {}", e.getMessage(), e);
+            sendErrorToUser(principal.getName(), "Error compartiendo archivo: " + e.getMessage());
+        }
+    }
 
     private String extractUserId(Principal principal) {
-        // For Keycloak JWT, the principal name is the username
-        // We need to get the actual userId from the context
         String userId = userContextService.getUserId();
-        if (userId == null) {
+        if (userId == null || userId.isEmpty()) {
             userId = principal.getName();
         }
         return userId;

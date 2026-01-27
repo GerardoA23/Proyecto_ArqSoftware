@@ -48,13 +48,13 @@ public class MinioConfig {
                         .bucket(bucketName)
                         .build()
                 );
-                log.info("Bucket '{}' created successfully", bucketName);
+                log.info("Bucket '{}' creado exitosamente", bucketName);
             } else {
-                log.info("Bucket '{}' already exists", bucketName);
+                log.info("Bucket '{}' ya existe", bucketName);
             }
         } catch (Exception e) {
-            log.error("Error initializing MinIO bucket: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to initialize MinIO bucket", e);
+            log.error("Error al inicializar el bucket de MinIO: {}", e.getMessage(), e);
+            throw new RuntimeException("Error al inicializar el bucket de MinIO", e);
         }
     }
 }

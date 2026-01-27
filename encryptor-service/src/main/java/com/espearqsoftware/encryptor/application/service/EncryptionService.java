@@ -106,6 +106,72 @@ public class EncryptionService {
         }
     }
 
+    /**
+     * Desencripta el archivo basado en el mensaje recibido
+     */
+    @Transactional
+    public byte[] decryptFile(FileProcessingMessage message) {
+        long startTime = System.currentTimeMillis();
+
+        FileProcessingLog processingLog = FileProcessingLog.builder()
+                .fileId(message.getFileId())
+                .stage("DECRYPTION")
+                .status(FileProcessingLog.ProcessingStatus.IN_PROGRESS)
+                .retryCount(message.getRetryCount() != null ? message.getRetryCount() : 0)
+                .build();
+        processingLog = processingLogRepository.save(processingLog);
+
+        try {
+            FileEntity file = fileRepository.findById(message.getFileId())
+                    .orElseThrow(() -> new RuntimeException("File not found: " + message.getFileId()));
+
+            if (file.getEncryptedAesKey() == null) {
+                throw new RuntimeException("File is not encrypted: " + message.getFileId());
+            }
+
+            byte[] encryptedFileWithIv = message.getEncryptedFileData();
+            if (encryptedFileWithIv == null || encryptedFileWithIv.length < GCM_IV_LENGTH) {
+                throw new RuntimeException("Invalid encrypted file data");
+            }
+
+            ByteBuffer byteBuffer = ByteBuffer.wrap(encryptedFileWithIv);
+            byte[] iv = new byte[GCM_IV_LENGTH];
+            byteBuffer.get(iv);
+            byte[] encryptedData = new byte[byteBuffer.remaining()];
+            byteBuffer.get(encryptedData);
+
+            byte[] encryptedAesKey = Base64.getDecoder().decode(file.getEncryptedAesKey());
+            Cipher rsaCipher = Cipher.getInstance("RSA/ECB/OAEPWITHSHA-256ANDMGF1PADDING");
+            rsaCipher.init(Cipher.DECRYPT_MODE, rsaKeyPair.getPrivate());
+            byte[] aesKeyBytes = rsaCipher.doFinal(encryptedAesKey);
+            SecretKey aesKey = new javax.crypto.spec.SecretKeySpec(aesKeyBytes, "AES");
+
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            GCMParameterSpec spec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+            cipher.init(Cipher.DECRYPT_MODE, aesKey, spec);
+            byte[] decryptedData = cipher.doFinal(encryptedData);
+
+            long time = System.currentTimeMillis() - startTime;
+            processingLog.markAsCompleted("File decrypted successfully");
+            processingLog.setProcessingTimeMs(time);
+            processingLogRepository.save(processingLog);
+
+            log.info("Decryption successful: fileId={}, size={}KB, time={}ms",
+                    message.getFileId(), decryptedData.length / 1024, time);
+
+            return decryptedData;
+
+        } catch (Exception e) {
+            long time = System.currentTimeMillis() - startTime;
+            processingLog.markAsFailed(e.getMessage(), getStackTrace(e));
+            processingLog.setProcessingTimeMs(time);
+            processingLogRepository.save(processingLog);
+
+            log.error("Decryption failed: fileId={}, error={}", message.getFileId(), e.getMessage());
+            throw new RuntimeException("Decryption failed", e);
+        }
+    }
+
     private String getStackTrace(Exception e) {
         StringBuilder sb = new StringBuilder();
         sb.append(e.getClass().getName()).append(": ").append(e.getMessage()).append("\n");

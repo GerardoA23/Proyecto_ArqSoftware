@@ -20,12 +20,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Authentication Controller
- * 
- * Handles authentication and registration endpoints:
- * - POST /api/auth/register - Public registration endpoint
- * - POST /api/auth/login - Public login endpoint (returns JWT)
- * - GET /api/auth/who-am-i - Protected endpoint to get current user info
+ * Controlador de autenticación y registro de usuarios
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -38,70 +33,49 @@ public class AuthController {
     private final KeycloakAuthenticationService keycloakAuthService;
 
     /**
-     * Register new user
-     * 
-     * Public endpoint for user registration.
-     * Creates user in both Keycloak and PostgreSQL.
-     * 
-     * @param request User registration data
-     * @return Created user response
+     * Registrar nuevo usuario
      */
     @PostMapping("/register")
-    @Operation(summary = "Register new user", description = "Public endpoint to register a new user in the system")
+    @Operation(summary = "Registrar nuevo usuario", description = "Punto final público para registrar un nuevo usuario en el sistema")
     public ResponseEntity<UserResponseDTO> register(@Valid @RequestBody UserRequestDTO request) {
-        log.info("REST request to register user: {}", request.getUsername());
         UserResponseDTO response = userService.createUser(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
-     * Login user
-     * 
-     * Public endpoint for user authentication.
-     * Returns JWT access token and refresh token from Keycloak.
-     * 
-     * @param request Login credentials (username and password)
-     * @return Login response with access token, refresh token, and token metadata
+     * Iniciar sesión de usuario
      */
     @PostMapping("/login")
-    @Operation(summary = "User login", description = "Authenticate user and obtain JWT access token")
+    @Operation(summary = "Iniciar sesión de usuario", description = "Autenticar usuario y obtener token de acceso JWT")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        log.info("REST request to login user: {}", request.getUsername());
         LoginResponse response = keycloakAuthService.login(request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Get current authenticated user information
-     * 
-     * Protected endpoint that requires valid JWT token.
-     * Returns information about the currently authenticated user.
-     * 
-     * @return Current user data
+     * Obtener información del usuario autenticado
      */
     @GetMapping("/who-am-i")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Get current user", description = "Returns information about the authenticated user from JWT token")
+    @Operation(summary = "Obtener usuario actual", description = "Devuelve información sobre el usuario autenticado desde el token JWT")
     public ResponseEntity<UserResponseDTO> whoAmI() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        
-        log.info("REST request to get current user info. Principal: {}", authentication.getName());
 
-        // Extract user info from JWT token
+        // Extraer información del usuario desde el token JWT
         if (authentication.getPrincipal() instanceof Jwt jwt) {
             String username = jwt.getClaimAsString("preferred_username");
             String keycloakId = jwt.getSubject();
             
-            log.info("Fetching user data for: {} (Keycloak ID: {})", username, keycloakId);
+            log.info("Obteniendo datos del usuario: {} (ID de Keycloak: {})", username, keycloakId);
             
-            // Get user from database using Keycloak ID
+            // Obtener usuario de la base de datos usando ID de Keycloak
             UserResponseDTO response = userService.getUserByKeycloakId(keycloakId);
             return ResponseEntity.ok(response);
         }
 
-        // Fallback: try to get by username from authentication
+        // Alternativa: intentar obtener por nombre de usuario desde la autenticación
         String username = authentication.getName();
-        log.info("JWT not found, fetching user by username: {}", username);
+        log.info("JWT no encontrado, obteniendo usuario por nombre de usuario: {}", username);
         UserResponseDTO response = userService.getUserByUsername(username);
         return ResponseEntity.ok(response);
     }

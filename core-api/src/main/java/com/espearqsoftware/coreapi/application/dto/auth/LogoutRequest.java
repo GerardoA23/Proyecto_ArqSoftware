@@ -7,9 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Logout Request DTO
- * 
- * Contains refresh token for logout operation
+ * Cierre de sesión DTO
  */
 @Data
 @Builder
@@ -17,6 +15,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LogoutRequest {
 
-    @NotBlank(message = "Refresh token is required")
+    @NotBlank(message = "Token de actualización es obligatorio")
     private String refreshToken;
 }

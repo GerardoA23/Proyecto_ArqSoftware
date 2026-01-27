@@ -11,31 +11,22 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * User Context Service
- * 
- * Provides access to the current authenticated user's information from JWT token.
- * This service extracts user details from the Security Context.
+ * Servicio de Contexto de Usuario
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class UserContextService {
 
-    // ============ Public Methods ============
-
     /**
-     * Get the current user's ID from JWT token
-     * 
-     * @return User ID (sub claim) or null if not authenticated
+     * Obtener el ID del usuario actual desde el token JWT
      */
     public String getUserId() {
         return getJwtClaim("sub").orElse(null);
     }
 
     /**
-     * Get the current user's username from JWT token
-     * 
-     * @return Username (preferred_username claim) or null if not authenticated
+     * Obtener el nombre de usuario actual desde el token JWT
      */
     public String getUsername() {
         return getJwtClaim("preferred_username")
@@ -44,36 +35,28 @@ public class UserContextService {
     }
 
     /**
-     * Get the current user's email from JWT token
-     * 
-     * @return Email or null if not authenticated
+     * Obtener el correo electrónico del usuario actual desde el token JWT
      */
     public String getEmail() {
         return getJwtClaim("email").orElse(null);
     }
 
     /**
-     * Get the current user's first name from JWT token
-     * 
-     * @return First name (given_name claim) or null if not authenticated
+     * Obtener el nombre de pila del usuario actual desde el token JWT
      */
     public String getFirstName() {
         return getJwtClaim("given_name").orElse(null);
     }
 
     /**
-     * Get the current user's last name from JWT token
-     * 
-     * @return Last name (family_name claim) or null if not authenticated
+     * Obtener el apellido del usuario actual desde el token JWT
      */
     public String getLastName() {
         return getJwtClaim("family_name").orElse(null);
     }
 
     /**
-     * Get the current user's full name from JWT token
-     * 
-     * @return Full name or null if not authenticated
+     * Obtener el nombre completo del usuario actual desde el token JWT
      */
     public String getFullName() {
         return getJwtClaim("name")
@@ -89,9 +72,7 @@ public class UserContextService {
     }
 
     /**
-     * Get the current user's roles from JWT token
-     * 
-     * @return List of roles with ROLE_ prefix
+     * Obtener roles del usuario actual
      */
     public List<String> getRoles() {
         return getCurrentAuthentication()
@@ -102,10 +83,7 @@ public class UserContextService {
     }
 
     /**
-     * Check if current user has a specific role
-     * 
-     * @param role Role name (without ROLE_ prefix)
-     * @return true if user has the role
+     * Verificar si el usuario actual tiene un rol específico
      */
     public boolean hasRole(String role) {
         String roleWithPrefix = role.startsWith("ROLE_") ? role : "ROLE_" + role;
@@ -113,9 +91,7 @@ public class UserContextService {
     }
 
     /**
-     * Check if user is authenticated
-     * 
-     * @return true if user is authenticated
+     * Verificar si el usuario está autenticado
      */
     public boolean isAuthenticated() {
         return getCurrentAuthentication()
@@ -124,9 +100,7 @@ public class UserContextService {
     }
 
     /**
-     * Get the complete JWT token
-     * 
-     * @return Jwt object or null if not authenticated
+     * Obtener el token JWT completo
      */
     public Jwt getJwtToken() {
         return getCurrentAuthentication()
@@ -135,12 +109,8 @@ public class UserContextService {
                 .orElse(null);
     }
 
-    // ============ Private Methods ============
-
     /**
-     * Get current authentication from Security Context
-     * 
-     * @return Optional of Authentication
+     * Obtener la autenticación actual del contexto de seguridad
      */
     private Optional<Authentication> getCurrentAuthentication() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -151,10 +121,7 @@ public class UserContextService {
     }
 
     /**
-     * Get a specific claim from JWT token
-     * 
-     * @param claimName Name of the claim
-     * @return Optional of claim value as String
+     * Obtener un reclamo específico del token JWT
      */
     private Optional<String> getJwtClaim(String claimName) {
         Jwt jwt = getJwtToken();

@@ -7,9 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Login Request DTO
- * 
- * Contains username and password for authentication
+ * Petición de inicio de sesión DTO
  */
 @Data
 @Builder
@@ -17,9 +15,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LoginRequest {
 
-    @NotBlank(message = "Username is required")
+    @NotBlank(message = "Nombre de usuario es obligatorio")
     private String username;
 
-    @NotBlank(message = "Password is required")
+    @NotBlank(message = "Contraseña es obligatoria")
     private String password;
 }

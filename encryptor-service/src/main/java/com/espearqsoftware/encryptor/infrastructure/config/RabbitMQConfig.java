@@ -18,6 +18,11 @@ public class RabbitMQConfig {
     public static final String FILE_ENCRYPTION_DLQ = "file.encryption.dlq";
     public static final String FILE_ENCRYPTION_ROUTING_KEY = "file.encryption";
     
+    // Decryption queue
+    public static final String FILE_DECRYPTION_QUEUE = "file.decryption.queue";
+    public static final String FILE_DECRYPTION_DLQ = "file.decryption.dlq";
+    public static final String FILE_DECRYPTION_ROUTING_KEY = "file.decryption";
+    
     // Output routing key (queue declared by minio-uploader)
     public static final String FILE_STORAGE_ROUTING_KEY = "file.storage";
 
@@ -53,6 +58,35 @@ public class RabbitMQConfig {
                 .bind(fileEncryptionDlq())
                 .to(fileExchange())
                 .with("file.encryption.dlq");
+    }
+
+    @Bean
+    public Queue fileDecryptionQueue() {
+        return QueueBuilder.durable(FILE_DECRYPTION_QUEUE)
+                .withArgument("x-dead-letter-exchange", FILE_EXCHANGE)
+                .withArgument("x-dead-letter-routing-key", "file.decryption.dlq")
+                .build();
+    }
+
+    @Bean
+    public Queue fileDecryptionDlq() {
+        return QueueBuilder.durable(FILE_DECRYPTION_DLQ).build();
+    }
+
+    @Bean
+    public Binding fileDecryptionBinding() {
+        return BindingBuilder
+                .bind(fileDecryptionQueue())
+                .to(fileExchange())
+                .with(FILE_DECRYPTION_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding fileDecryptionDlqBinding() {
+        return BindingBuilder
+                .bind(fileDecryptionDlq())
+                .to(fileExchange())
+                .with("file.decryption.dlq");
     }
 
     @Bean

@@ -18,17 +18,14 @@ import java.util.UUID;
 @Builder
 public class FileEntity {
 
-    // ============ Constants ============
     public static final int FILENAME_MAX_LENGTH = 255;
     public static final int HASH_LENGTH = 64;
     public static final int CONTENT_TYPE_MAX_LENGTH = 100;
 
-    // ============ Primary Key ============
     @Id
     @Column(length = 36)
     private String id;
 
-    // ============ Properties ============
     @Column(nullable = false, length = FILENAME_MAX_LENGTH)
     private String filename;
 
@@ -60,8 +57,6 @@ public class FileEntity {
 
     @Column(name = "tags", length = 500)
     private String tags;
-
-    // ============ Pipeline Fields ============
     
     @Column(name = "original_url", length = 500)
     private String originalUrl;
@@ -81,7 +76,6 @@ public class FileEntity {
     @Column(name = "current_pipeline_stage", length = 50)
     private String currentPipelineStage;
 
-    // ============ Lifecycle ============
     @PrePersist
     protected void onCreate() {
         if (id == null) {
@@ -92,7 +86,6 @@ public class FileEntity {
         }
     }
 
-    // ============ Business Methods ============
     public void markAsCompleted() {
         this.status = FileStatus.COMPLETED;
     }

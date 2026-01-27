@@ -1,332 +1,243 @@
-# Proyecto EspeArqSoftware
+# Proyecto EspeArqSoftware - Sistema de Gestión de Archivos
 
-Sistema distribuido con Clean Architecture, Spring Boot y microservicios usando PostgreSQL, MongoDB, Redis, MinIO y Keycloak.
+Sistema completo de gestión de archivos con autenticación, procesamiento asíncrono y notificaciones en tiempo real.
 
-## 📋 Requisitos del Sistema
+## 🏗️ Arquitectura
 
-### Software Necesario
-- **Java 17+** (JDK)
-- **Maven 3.8+**
-- **Docker Desktop** 4.20+
-- **Git**
-- **VS Code** o **IntelliJ IDEA**
+### Microservicios
 
-### Puertos Requeridos
-- `8761` - Eureka Server (Service Discovery)
-- `8080` - API Gateway
-- `8081` - Core API
-- `5432` - PostgreSQL
-- `27017` - MongoDB
-- `6379` - Redis
-- `9000` - MinIO API
-- `9001` - MinIO Console
-- `18080` - Keycloak
+- **core-api** (3 instancias): API principal con WebSocket para subida/compartición de archivos
+- **minio-uploader-service**: Gestión de almacenamiento en MinIO
+- **hash-generator-service**: Generación de hashes para archivos
+- **metadata-extractor-service**: Extracción de metadatos
+- **encryptor-service**: Encriptación/desencriptación de archivos
+- **soap-service**: Servicio SOAP para desencriptación
+- **eureka-server**: Descubrimiento de servicios
+- **api-gateway**: Gateway con load balancer
 
-## 🚀 Instalación y Configuración
+### Infraestructura
 
-### 1. Clonar o ubicar el proyecto
+- **Keycloak**: Autenticación y autorización OAuth2/OIDC
+- **PostgreSQL**: Base de datos (Master-Slave replication)
+- **MinIO**: Almacenamiento de objetos S3-compatible
+- **MongoDB**: Metadatos de archivos
+- **Redis**: Caché y sesiones
+- **RabbitMQ**: Mensajería asíncrona
+- **Nginx**: Reverse proxy y load balancer
 
-```bash
-cd Proyecto.EspeArqSoftware
-```
+## 🚀 Inicio Rápido
 
-### 2. Configurar Variables de Entorno
+### Prerrequisitos
 
-Las variables de entorno están configuradas en `infrastructure/.env`:
+- Docker y Docker Compose
+- Java 17+
+- Node.js 20+
+- Maven 3.8+
 
-```env
-# PostgreSQL
-POSTGRES_USER=admin
-POSTGRES_PASSWORD=admin123
-POSTGRES_DB=proyecto_db
-
-# MongoDB
-MONGO_INITDB_ROOT_USERNAME=admin
-MONGO_INITDB_ROOT_PASSWORD=admin123
-
-# MinIO
-MINIO_ROOT_USER=minioadmin
-MINIO_ROOT_PASSWORD=minioadmin123
-
-# Keycloak
-KEYCLOAK_ADMIN=admin
-KEYCLOAK_ADMIN_PASSWORD=admin123
-```
-
-> **✅ Nota sobre Keycloak:** El realm `espearqsoftware-realm` se importa **automáticamente** al iniciar Docker. No se requiere configuración manual. Ver [KEYCLOAK_INTEGRATION.md](KEYCLOAK_INTEGRATION.md) para detalles.
-
-### 3. Levantar Infraestructura con Docker
-
-```bash
-cd infrastructure
-docker-compose up -d
-
-# Verificar que todos los contenedores estén corriendo
-docker-compose ps
-
-# Esperar 30-60 segundos para que Keycloak importe el realm automáticamente
-```
-
-### 4. Compilar el Proyecto
-
-```bash
-# Volver a la raíz del proyecto
-cd ..
-
-# Compilar todos los módulos
-mvn clean install -DskipTests
-```
-
-### 5. Iniciar Todo el Sistema (Recomendado)
-
-**Con Docker - Un solo comando para TODO:**
+### Levantar Infraestructura
 
 ```powershell
 cd infrastructure
 .\start-proyecto-completo.ps1
 ```
 
-Este script inicia:
-- ✅ Toda la infraestructura (PostgreSQL, MongoDB, Redis, RabbitMQ, MinIO, Keycloak)
-- ✅ Todos los microservicios (core-api + 4 servicios pipeline)
-- ✅ Health checks y estado del sistema
+Este script:
+1. Levanta toda la infraestructura (bases de datos, Keycloak, MinIO, etc.)
+2. Compila y despliega todos los microservicios
+3. Construye y despliega el frontend
 
-**Detener todo:**
+### Acceso
 
-```powershell
-cd infrastructure
-.\stop-proyecto-completo.ps1
-```
+- **Frontend**: http://localhost:3001
+- **Keycloak**: http://localhost:18080
+- **API Gateway**: http://localhost:8080
+- **MinIO Console**: http://localhost:9001
 
----
+### Credenciales por Defecto
 
-### 5b. Opción Alternativa: Maven (Sin Docker para microservicios)
+**Keycloak Admin**:
+- Usuario: `admin`
+- Password: `admin123`
 
-Si prefieres ejecutar los microservicios con Maven localmente:
+**Usuarios de Prueba**:
+- `karen18` / `password123`
+- `tatiana23` / `password123`
 
-```bash
-# Terminal 1 - Eureka Server
-cd eureka-server
-mvn spring-boot:run
-
-# Terminal 2 - API Gateway
-cd api-gateway
-mvn spring-boot:run
-
-# Terminal 3 - Core API
-cd core-api
-mvn spring-boot:run
-```
-
-> ⚠️ **Nota:** Aún necesitas la infraestructura (PostgreSQL, MongoDB, etc.) corriendo en Docker.
-
----
-
-### 6. Verificar Servicios
-
-Accede a las siguientes URLs para verificar que todo esté funcionando:
-
-| Servicio | URL | Credenciales |
-|----------|-----|--------------|
-| **Eureka Dashboard** | http://localhost:8761 | - |
-| **API Gateway** | http://localhost:8080 | - |
-| **Core API Health** | http://localhost:8081/health | - |
-| **MinIO Console** | http://localhost:9001 | minioadmin / minioadmin123 |
-| **Keycloak** | http://localhost:18080 | admin / admin123 |
+**MinIO**:
+- Access Key: `minioadmin`
+- Secret Key: `minioadmin123`
 
 ## 📁 Estructura del Proyecto
 
 ```
-Proyecto.EspeArqSoftware/
-├── pom.xml                          # Parent POM
-├── README.md
-│
-├── eureka-server/                   # Service Discovery (Puerto 8761)
-│   ├── pom.xml
-│   └── src/main/
-│       ├── java/.../EurekaServerApplication.java
-│       └── resources/application.yml
-│
-├── api-gateway/                     # API Gateway (Puerto 8080)
-│   ├── pom.xml
-│   └── src/main/
-│       ├── java/.../ApiGatewayApplication.java
-│       └── resources/application.yml
-│
-├── core-api/                        # Core REST API (Puerto 8081)
-│   ├── pom.xml
-│   └── src/main/
-│       ├── java/com/espearqsoftware/coreapi/
-│       │   ├── CoreApiApplication.java
-│       │   ├── domain/              # Capa de Dominio
-│       │   │   ├── entity/          # Entidades JPA y MongoDB
-│       │   │   └── repository/      # Interfaces de repositorio
-│       │   ├── application/         # Capa de Aplicación
-│       │   │   ├── dto/             # Data Transfer Objects
-│       │   │   ├── service/         # Lógica de negocio
-│       │   │   └── usecase/         # Casos de uso
-│       │   ├── infrastructure/      # Capa de Infraestructura
-│       │   │   ├── config/          # Configuraciones (MinIO, Redis)
-│       │   │   ├── persistence/     # Implementaciones de persistencia
-│       │   │   └── security/        # Configuración de seguridad
-│       │   └── presentation/        # Capa de Presentación
-│       │       └── controller/      # REST Controllers
-│       └── resources/application.yml
-│
-└── infrastructure/                  # Configuración Docker
-    ├── docker-compose.yml
-    ├── .env
-    └── resources/
+Proyecto_ArqSoftware/
+├── core-api/                    # API principal (Java Spring Boot)
+├── minio-uploader-service/      # Servicio de carga a MinIO
+├── hash-generator-service/      # Generación de hashes
+├── metadata-extractor-service/  # Extracción de metadatos
+├── encryptor-service/           # Encriptación
+├── soap-service/                # Servicio SOAP
+├── eureka-server/               # Service Discovery
+├── api-gateway/                 # Gateway
+├── frontend/                    # Aplicación Vue 3
+└── infrastructure/              # Docker Compose y configuración
 ```
 
-## 🏗️ Arquitectura Clean Architecture
+## ✨ Características Principales
 
-El proyecto sigue los principios de Clean Architecture dividido en capas:
+### Gestión de Archivos
 
-### 1. **Domain Layer** (Capa de Dominio)
-- **Entities**: Entidades de negocio (`User`, `FileMetadata`)
-- **Repositories**: Interfaces de repositorio (Spring Data JPA/MongoDB)
-- **Sin dependencias externas**: Solo lógica de negocio pura
+- ✅ Subida de archivos vía WebSocket con progreso en tiempo real
+- ✅ Descarga de archivos
+- ✅ Eliminación de archivos
+- ✅ Búsqueda y filtrado
+- ✅ Vista de detalles con metadatos
 
-### 2. **Application Layer** (Capa de Aplicación)
-- **DTOs**: Objetos de transferencia de datos
-- **Services**: Lógica de negocio y casos de uso
-- **Use Cases**: Implementaciones específicas de casos de uso
+### Procesamiento Asíncrono
 
-### 3. **Infrastructure Layer** (Capa de Infraestructura)
-- **Config**: Configuraciones de MinIO, Redis, bases de datos
-- **Security**: Configuración de Spring Security
-- **Persistence**: Implementaciones de acceso a datos
+- ✅ Generación automática de hashes (MD5, SHA-256)
+- ✅ Extracción de metadatos (imágenes, PDFs, documentos)
+- ✅ Encriptación de archivos sensibles
+- ✅ Pipeline de procesamiento con RabbitMQ
 
-### 4. **Presentation Layer** (Capa de Presentación)
-- **Controllers**: REST Controllers (endpoints HTTP)
+### Compartición de Archivos
 
-## 🔧 Tecnologías Utilizadas
+- ✅ Compartir archivos con otros usuarios
+- ✅ Notificaciones en tiempo real vía WebSocket
+- ✅ Agregar archivos compartidos a "Mis archivos"
+- ✅ Historial de notificaciones persistente
 
-| Categoría | Tecnología |
-|-----------|------------|
-| **Framework** | Spring Boot 3.2.1 |
-| **Service Discovery** | Netflix Eureka |
-| **API Gateway** | Spring Cloud Gateway |
-| **Base de Datos SQL** | PostgreSQL 17 |
-| **Base de Datos NoSQL** | MongoDB |
-| **Cache** | Redis |
-| **Object Storage** | MinIO |
-| **Identity Server** | Keycloak |
-| **Build Tool** | Maven |
-| **Java Version** | Java 17 |
+### Seguridad
 
-## 📝 Endpoints Principales
+- ✅ Autenticación OAuth2 con Keycloak
+- ✅ JWT para autenticación de API y WebSocket
+- ✅ Control de acceso basado en roles
+- ✅ Validación de permisos en descarga/eliminación
 
-### Users API
-```
-POST   /users              - Crear usuario
-GET    /users              - Listar todos los usuarios
-GET    /users/{id}         - Obtener usuario por ID
-GET    /users/username/{username} - Obtener usuario por username
-PUT    /users/{id}         - Actualizar usuario
-DELETE /users/{id}         - Eliminar usuario
-```
+### Alta Disponibilidad
 
-### Files API
-```
-POST   /files              - Subir archivo
-GET    /files              - Listar todos los archivos
-GET    /files/{id}/metadata - Obtener metadata del archivo
-GET    /files/{id}/download - Descargar archivo
-GET    /files/user/{username} - Listar archivos por usuario
-DELETE /files/{id}          - Eliminar archivo
-```
+- ✅ 3 instancias de core-api con load balancing
+- ✅ PostgreSQL Master-Slave replication
+- ✅ Redis para caché distribuida
+- ✅ Circuit breakers y retries
 
-### Health Check
-```
-GET    /health             - Estado del servicio
-```
+## 🛠️ Tecnologías
 
-## 🧪 Pruebas con cURL
+### Backend
 
-### Crear un usuario
-```bash
-curl -X POST http://localhost:8080/api/users \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "testuser",
-    "email": "test@example.com",
-    "password": "password123",
-    "firstName": "Test",
-    "lastName": "User"
-  }'
-```
+- **Framework**: Spring Boot 3.x
+- **Comunicación**: REST, WebSocket (STOMP), SOAP
+- **Mensajería**: RabbitMQ (AMQP)
+- **Bases de Datos**: PostgreSQL, MongoDB, Redis
+- **Almacenamiento**: MinIO (S3)
+- **Service Discovery**: Netflix Eureka
+- **API Gateway**: Spring Cloud Gateway
 
-### Listar usuarios
-```bash
-curl http://localhost:8080/api/users
-```
+### Frontend
 
-### Subir archivo
-```bash
-curl -X POST http://localhost:8080/api/files \
-  -F "file=@/path/to/file.pdf" \
-  -F "uploadedBy=testuser"
-```
+- **Framework**: Vue 3 (Composition API)
+- **UI**: Vuetify 3
+- **State Management**: Pinia
+- **WebSocket**: STOMP.js
+- **HTTP Client**: Axios
+- **Routing**: Vue Router 4
 
-### Listar archivos
-```bash
-curl http://localhost:8080/api/files
-```
+## 📊 Flujos Principales
 
-## 🐛 Troubleshooting
+### Subida de Archivos
 
-### Problema: Puertos ocupados
-```bash
-# Windows - Ver qué proceso está usando un puerto
-netstat -ano | findstr :8080
+1. Usuario selecciona archivos en el frontend
+2. Frontend establece conexión WebSocket
+3. Archivos se envían vía WebSocket al core-api
+4. core-api guarda metadata en PostgreSQL
+5. core-api envía archivo a minio-uploader-service
+6. minio-uploader sube a MinIO
+7. core-api publica evento en RabbitMQ
+8. Servicios de procesamiento consumen eventos:
+   - hash-generator calcula hashes
+   - metadata-extractor extrae metadatos
+   - encryptor encripta si es necesario
+9. Resultados se persisten en MongoDB y PostgreSQL
 
-# Matar proceso
-taskkill /PID <PID> /F
-```
+### Compartición de Archivos
 
-### Problema: Docker containers no inician
-```bash
-# Ver logs
-docker-compose logs <servicio>
+1. Usuario A selecciona archivo y destinatarios
+2. Frontend envía mensaje WebSocket `/app/file/share`
+3. core-api crea notificación en PostgreSQL
+4. core-api envía notificación vía WebSocket a Usuario B
+5. Usuario B recibe notificación en tiempo real
+6. Usuario B puede agregar archivo a sus archivos
+7. core-api copia metadata y mantiene referencia al mismo objeto en MinIO
 
-# Reiniciar servicio
-docker-compose restart <servicio>
+## 🔧 Configuración
 
-# Limpiar todo y empezar de nuevo
-docker-compose down -v
-docker-compose up -d
+### Variables de Entorno
+
+Ver archivos `.env` en cada servicio para configuración detallada.
+
+### Puertos
+
+- Frontend: 3001
+- Core API (3 instancias): 8081, 8091, 8092
+- API Gateway: 8080
+- Eureka: 8761
+- Keycloak: 18080
+- PostgreSQL Master: 5432
+- PostgreSQL Slaves: 5433, 5434
+- MongoDB: 27017
+- Redis: 6379
+- RabbitMQ: 5672, 15672
+- MinIO: 9000, 9001
+
+## 📝 Desarrollo
+
+### Compilar Backend
+
+```powershell
+cd core-api
+mvn clean package -DskipTests
 ```
 
-### Problema: Compilación Maven falla
-```bash
-# Limpiar y reinstalar
-mvn clean install -U
+### Desarrollar Frontend
 
-# Si persiste, limpiar repositorio local
-rm -rf ~/.m2/repository/com/espearqsoftware
-mvn clean install
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-## 📚 Recursos Adicionales
+### Construir Imágenes Docker
 
-- [Spring Boot Documentation](https://docs.spring.io/spring-boot/docs/current/reference/html/)
-- [Spring Cloud Documentation](https://spring.io/projects/spring-cloud)
-- [Clean Architecture by Robert C. Martin](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
-- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
-- [MongoDB Documentation](https://www.mongodb.com/docs/)
-- [MinIO Documentation](https://min.io/docs/minio/linux/index.html)
-- [Keycloak Documentation](https://www.keycloak.org/documentation)
+```powershell
+# Backend
+cd core-api
+docker build -t proyecto-espearqsoftware-core-api .
 
-## 👥 Autor
+# Frontend
+cd frontend
+docker build -t proyecto-espearqsoftware-frontend .
+```
 
-Proyecto desarrollado para la Especialización en Arquitectura de Software.
+## 🧪 Testing
+
+```powershell
+# Backend
+mvn test
+
+# Frontend
+npm run test
+```
+
+## 📚 Documentación Adicional
+
+- **Infraestructura**: `infrastructure/README-GESTION-COMPLETA.md`
+- **Keycloak**: `infrastructure/KEYCLOAK_SETUP.md`
+- **Frontend**: Archivos `*_GUIDE.md` en directorio frontend
+
+## 👥 Autores
+
+Proyecto desarrollado para el curso de Arquitectura de Software - Especialización Universidad.
 
 ## 📄 Licencia
 
-Este proyecto es de uso académico.
-
----
-
-**🎯 Sistema desarrollado con Spring Boot 3.2, Clean Architecture y microservicios**
+Proyecto académico - Todos los derechos reservados.

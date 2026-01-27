@@ -9,9 +9,7 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 /**
- * Role Entity
- * 
- * Represents a user role in the system
+ * Entidad de rol de usuario
  */
 @Entity
 @Table(name = "roles")

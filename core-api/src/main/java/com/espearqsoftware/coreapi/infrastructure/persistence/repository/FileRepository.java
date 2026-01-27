@@ -15,8 +15,6 @@ import java.util.Optional;
 @Repository
 public interface FileRepository extends JpaRepository<FileEntity, String> {
 
-    // ============ Find Methods ============
-
     Optional<FileEntity> findByHash(String hash);
 
     Page<FileEntity> findByUserId(String userId, Pageable pageable);
@@ -29,17 +27,25 @@ public interface FileRepository extends JpaRepository<FileEntity, String> {
     @Query("SELECT f FROM FileEntity f WHERE f.status = :status ORDER BY f.uploadDate DESC")
     List<FileEntity> findByStatusOrderByUploadDateDesc(@Param("status") FileStatus status);
 
-    // ============ Existence Checks ============
+    List<FileEntity> findByStatus(FileStatus status);
 
     boolean existsByHash(String hash);
 
     boolean existsByIdAndUserId(String id, String userId);
 
-    // ============ Statistics ============
 
     @Query("SELECT COUNT(f) FROM FileEntity f WHERE f.userId = :userId")
     long countByUserId(@Param("userId") String userId);
 
     @Query("SELECT COALESCE(SUM(f.size), 0) FROM FileEntity f WHERE f.userId = :userId")
     long sumFileSizeByUserId(@Param("userId") String userId);
+
+    @Query("SELECT COUNT(f) FROM FileEntity f WHERE f.userId = :userId AND f.status = :status")
+    long countByUserIdAndStatus(@Param("userId") String userId, @Param("status") FileStatus status);
+
+    @Query("SELECT f.contentType, COUNT(f) FROM FileEntity f WHERE f.userId = :userId GROUP BY f.contentType")
+    List<Object[]> countByUserIdGroupByContentType(@Param("userId") String userId);
+
+    @Query("SELECT f.status, COUNT(f) FROM FileEntity f WHERE f.userId = :userId GROUP BY f.status")
+    List<Object[]> countByUserIdGroupByStatus(@Param("userId") String userId);
 }

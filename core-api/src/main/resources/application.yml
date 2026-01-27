@@ -1,9 +1,23 @@
 server:
   port: 8081
+  # Configuración de límites de WebSocket en Tomcat
+  tomcat:
+    max-http-form-post-size: 52428800  # 50 MB
+    max-swallow-size: 52428800         # 50 MB
+  # Configuración alternativa para Undertow (si se usa)
+  undertow:
+    max-http-post-size: 52428800       # 50 MB
 
 spring:
   application:
     name: core-api
+  
+  # Configuración de límites para subida de archivos
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 50MB
   
   # ============================================
   # PostgreSQL Master-Slave Configuration
@@ -55,12 +69,13 @@ spring:
   
   jpa:
     hibernate:
-      ddl-auto: validate
-    show-sql: false # Cambiar a true para debug
+      ddl-auto: none
+    show-sql: true # Cambiar a true para debug
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         '[format_sql]': true
+        default_schema: public
   
   # Flyway Configuration (solo en master)
   flyway:
@@ -131,12 +146,27 @@ jwt:
   expiration-ms: 86400000
   issuer: ProyectoEspeArqSoftware
 
+# ============================================
 # MinIO Configuration
+# ============================================
 minio:
+  # MinIO server endpoint
   endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  # MinIO access credentials
   access-key: ${MINIO_ACCESS_KEY:minioadmin}
   secret-key: ${MINIO_SECRET_KEY:minioadmin123}
-  bucket-name: proyecto-bucket
+  # Bucket name for encrypted files storage
+  # BEST PRACTICE: Defined explicitly in configuration
+  bucket-name: ${MINIO_BUCKET_NAME:proyecto-bucket}
+
+# ============================================
+# Microservices Integration Configuration
+# ============================================
+encryptor:
+  service:
+    # Encryptor service URL for file encryption/decryption
+    # BEST PRACTICE: Defined explicitly in configuration
+    url: ${ENCRYPTOR_SERVICE_URL:http://localhost:8084}
 
 # Keycloak Configuration
 keycloak:

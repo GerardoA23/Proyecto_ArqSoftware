@@ -17,11 +17,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtWebSocketInterceptor jwtWebSocketInterceptor;
 
-    // ============ STOMP Endpoints ============
-
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // SockJS endpoints (for browsers)
         registry.addEndpoint("/ws/upload")
                 .setAllowedOriginPatterns("*")
                 .withSockJS();
@@ -30,40 +27,34 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 .setAllowedOriginPatterns("*")
                 .withSockJS();
 
-        // Native WebSocket endpoints (for Postman/testing)
         registry.addEndpoint("/ws")
                 .setAllowedOriginPatterns("*");
     }
 
-    // ============ Message Broker ============
-
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        // Enable simple broker for topic subscriptions
+        // Habilitar un broker simple en memoria con destinos /topic y /queue
         registry.enableSimpleBroker("/topic", "/queue");
         
-        // Application destination prefix for client messages
+        // Prefijo de destino de la aplicación para mensajes del cliente
         registry.setApplicationDestinationPrefixes("/app");
         
-        // User destination prefix for user-specific messages
+        // Prefijo de destino de usuario para mensajes específicos de usuario
         registry.setUserDestinationPrefix("/user");
     }
-
-    // ============ Channel Interceptor (JWT Validation) ============
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
         registration.interceptors(jwtWebSocketInterceptor);
     }
 
-    // ============ WebSocket Transport Configuration ============
-
     @Override
     public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
-        // Increase message size limits for file uploads
+        // Aumentar límites para permitir archivos grandes
         registration
-                .setMessageSizeLimit(10 * 1024 * 1024)      // 10 MB max message size
-                .setSendBufferSizeLimit(10 * 1024 * 1024)   // 10 MB send buffer
-                .setSendTimeLimit(20 * 1000);                // 20 seconds timeout
+                .setMessageSizeLimit(50 * 1024 * 1024)
+                .setSendBufferSizeLimit(50 * 1024 * 1024)
+                .setSendTimeLimit(60 * 1000)
+                .setTimeToFirstMessage(30 * 1000);
     }
 }

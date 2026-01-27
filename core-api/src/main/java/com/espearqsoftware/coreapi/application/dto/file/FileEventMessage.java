@@ -18,5 +18,5 @@ public class FileEventMessage {
     private String status;
     private Long size;
     private LocalDateTime timestamp;
-    private String eventType; // UPLOADED, COMPLETED, FAILED
+    private String eventType;
 }

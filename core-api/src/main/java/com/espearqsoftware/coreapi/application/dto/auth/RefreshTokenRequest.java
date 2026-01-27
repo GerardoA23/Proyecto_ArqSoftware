@@ -7,9 +7,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Refresh Token Request DTO
- * 
- * Contains refresh token for obtaining new access token
+ * Petición de token de actualización DTO
  */
 @Data
 @Builder
@@ -17,6 +15,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class RefreshTokenRequest {
 
-    @NotBlank(message = "Refresh token is required")
+    @NotBlank(message = "Token de actualización es obligatorio")
     private String refreshToken;
 }

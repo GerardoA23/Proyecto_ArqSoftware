@@ -23,22 +23,18 @@ public class KeycloakUserService {
     @Value("${keycloak.realm}")
     private String realmName;
 
-    // ============ Create User in Keycloak ============
-
     public String createKeycloakUser(String username, String email, String password, 
                                      String firstName, String lastName) {
         try {
             RealmResource realmResource = keycloak.realm(realmName);
             UsersResource usersResource = realmResource.users();
 
-            // Check if user already exists
             List<UserRepresentation> existingUsers = usersResource.search(username, true);
             if (!existingUsers.isEmpty()) {
                 log.warn("User already exists in Keycloak: {}", username);
                 return existingUsers.get(0).getId();
             }
 
-            // Create user representation
             UserRepresentation user = new UserRepresentation();
             user.setUsername(username);
             user.setEmail(email);
@@ -47,29 +43,23 @@ public class KeycloakUserService {
             user.setEnabled(true);
             user.setEmailVerified(true);
 
-            // Create user
             Response response = usersResource.create(user);
             
             if (response.getStatus() == 201) {
                 String userId = extractUserIdFromLocation(response.getLocation().getPath());
-                log.info("User created in Keycloak with ID: {}", userId);
 
-                // Set password
                 setUserPassword(usersResource, userId, password);
 
                 return userId;
             } else {
-                log.error("Failed to create user in Keycloak. Status: {}", response.getStatus());
-                throw new RuntimeException("Failed to create user in Keycloak");
+                throw new RuntimeException("Falla al crear usuario en Keycloak: HTTP " + response.getStatus());
             }
 
         } catch (Exception e) {
-            log.error("Error creating user in Keycloak: {}", e.getMessage(), e);
-            throw new RuntimeException("Error creating user in Keycloak: " + e.getMessage());
+            log.error("Error creando usuario en Keycloak: {}", e.getMessage(), e);
+            throw new RuntimeException("Error creando usuario en Keycloak: " + e.getMessage());
         }
     }
-
-    // ============ Update User in Keycloak ============
 
     public void updateKeycloakUser(String keycloakId, String email, String firstName, String lastName) {
         try {
@@ -82,15 +72,12 @@ public class KeycloakUserService {
             user.setLastName(lastName);
 
             usersResource.get(keycloakId).update(user);
-            log.info("User updated in Keycloak: {}", keycloakId);
 
         } catch (Exception e) {
-            log.error("Error updating user in Keycloak: {}", e.getMessage(), e);
-            throw new RuntimeException("Error updating user in Keycloak: " + e.getMessage());
+            log.error("Error actualizando usuario en Keycloak: {}", e.getMessage(), e);
+            throw new RuntimeException("Error actualizando usuario en Keycloak: " + e.getMessage());
         }
     }
-
-    // ============ Delete User from Keycloak ============
 
     public void deleteKeycloakUser(String keycloakId) {
         try {
@@ -98,15 +85,13 @@ public class KeycloakUserService {
             UsersResource usersResource = realmResource.users();
 
             usersResource.get(keycloakId).remove();
-            log.info("User deleted from Keycloak: {}", keycloakId);
+            log.info("Usuario eliminado de Keycloak: {}", keycloakId);
 
         } catch (Exception e) {
-            log.error("Error deleting user from Keycloak: {}", e.getMessage(), e);
-            throw new RuntimeException("Error deleting user from Keycloak: " + e.getMessage());
+            log.error("Error eliminando usuario de Keycloak: {}", e.getMessage(), e);
+            throw new RuntimeException("Error eliminando usuario de Keycloak: " + e.getMessage());
         }
     }
-
-    // ============ Enable/Disable User ============
 
     public void setUserEnabled(String keycloakId, boolean enabled) {
         try {
@@ -117,35 +102,29 @@ public class KeycloakUserService {
             user.setEnabled(enabled);
 
             usersResource.get(keycloakId).update(user);
-            log.info("User {} in Keycloak: {}", enabled ? "enabled" : "disabled", keycloakId);
+            log.info("Usuario {} en Keycloak: {}", enabled ? "habilitado" : "deshabilitado", keycloakId);
 
         } catch (Exception e) {
-            log.error("Error updating user status in Keycloak: {}", e.getMessage(), e);
-            throw new RuntimeException("Error updating user status in Keycloak: " + e.getMessage());
+            log.error("Error actualizando estado del usuario en Keycloak: {}", e.getMessage(), e);
+            throw new RuntimeException("Error actualizando estado del usuario en Keycloak: " + e.getMessage());
         }
     }
 
-    // ============ Role Management ============
-
     /**
-     * Assign roles to a user
-     * 
-     * @param keycloakId Keycloak user ID
-     * @param roleNames List of role names to assign
+     * Asignar roles a un usuario
      */
     public void assignRolesToUser(String keycloakId, List<String> roleNames) {
         try {
             RealmResource realmResource = keycloak.realm(realmName);
             UsersResource usersResource = realmResource.users();
 
-            // Get available realm roles
             var rolesResource = realmResource.roles();
             var rolesToAssign = roleNames.stream()
                     .map(roleName -> {
                         try {
                             return rolesResource.get(roleName).toRepresentation();
                         } catch (Exception e) {
-                            log.warn("Role not found: {}", roleName);
+                            log.warn("Rol no encontrado: {}", roleName);
                             return null;
                         }
                     })
@@ -153,39 +132,35 @@ public class KeycloakUserService {
                     .toList();
 
             if (rolesToAssign.isEmpty()) {
-                log.warn("No valid roles found to assign");
+                log.warn("Roles válidos no encontrados para asignar");
                 return;
             }
 
             // Assign roles to user
             usersResource.get(keycloakId).roles().realmLevel().add(rolesToAssign);
-            log.info("Roles assigned to user {}: {}", keycloakId, roleNames);
+            log.info("Roles asignados al usuario {}: {}", keycloakId, roleNames);
 
         } catch (Exception e) {
-            log.error("Error assigning roles to user: {}", e.getMessage(), e);
-            throw new RuntimeException("Error assigning roles: " + e.getMessage());
+            log.error("Error asignando roles al usuario: {}", e.getMessage(), e);
+            throw new RuntimeException("Error asignando roles: " + e.getMessage());
         }
     }
 
     /**
-     * Remove roles from a user
-     * 
-     * @param keycloakId Keycloak user ID
-     * @param roleNames List of role names to remove
+     * Eliminar roles de un usuario
      */
     public void removeRolesFromUser(String keycloakId, List<String> roleNames) {
         try {
             RealmResource realmResource = keycloak.realm(realmName);
             UsersResource usersResource = realmResource.users();
 
-            // Get available realm roles
             var rolesResource = realmResource.roles();
             var rolesToRemove = roleNames.stream()
                     .map(roleName -> {
                         try {
                             return rolesResource.get(roleName).toRepresentation();
                         } catch (Exception e) {
-                            log.warn("Role not found: {}", roleName);
+                            log.warn("Rol no encontrado: {}", roleName);
                             return null;
                         }
                     })
@@ -193,25 +168,21 @@ public class KeycloakUserService {
                     .toList();
 
             if (rolesToRemove.isEmpty()) {
-                log.warn("No valid roles found to remove");
+                log.warn("No se encontraron roles válidos para eliminar");
                 return;
             }
 
-            // Remove roles from user
             usersResource.get(keycloakId).roles().realmLevel().remove(rolesToRemove);
-            log.info("Roles removed from user {}: {}", keycloakId, roleNames);
+            log.info("Roles eliminados del usuario {}: {}", keycloakId, roleNames);
 
         } catch (Exception e) {
-            log.error("Error removing roles from user: {}", e.getMessage(), e);
-            throw new RuntimeException("Error removing roles: " + e.getMessage());
+            log.error("Error eliminando roles del usuario: {}", e.getMessage(), e);
+            throw new RuntimeException("Error eliminando roles: " + e.getMessage());
         }
     }
 
     /**
-     * Get all roles assigned to a user
-     * 
-     * @param keycloakId Keycloak user ID
-     * @return List of role names
+     * Obtener todos los roles asignados a un usuario
      */
     public List<String> getUserRoles(String keycloakId) {
         try {
@@ -225,15 +196,13 @@ public class KeycloakUserService {
                     .toList();
 
         } catch (Exception e) {
-            log.error("Error getting user roles: {}", e.getMessage(), e);
-            throw new RuntimeException("Error getting user roles: " + e.getMessage());
+            log.error("Error obteniendo roles del usuario: {}", e.getMessage(), e);
+            throw new RuntimeException("Error obteniendo roles del usuario: " + e.getMessage());
         }
     }
 
     /**
-     * Get all available roles in the realm
-     * 
-     * @return List of role names
+     * Obtener todos los roles disponibles en el realm
      */
     public List<String> getAllAvailableRoles() {
         try {
@@ -245,16 +214,13 @@ public class KeycloakUserService {
                     .toList();
 
         } catch (Exception e) {
-            log.error("Error getting available roles: {}", e.getMessage(), e);
-            throw new RuntimeException("Error getting available roles: " + e.getMessage());
+            log.error("Error obteniendo roles disponibles: {}", e.getMessage(), e);
+            throw new RuntimeException("Error obteniendo roles disponibles: " + e.getMessage());
         }
     }
 
     /**
-     * Get user by Keycloak ID
-     * 
-     * @param keycloakId Keycloak user ID
-     * @return UserRepresentation
+     * Obtener usuario por ID de Keycloak
      */
     public UserRepresentation getUserById(String keycloakId) {
         try {
@@ -264,16 +230,13 @@ public class KeycloakUserService {
             return usersResource.get(keycloakId).toRepresentation();
 
         } catch (Exception e) {
-            log.error("Error getting user by ID: {}", e.getMessage(), e);
-            throw new RuntimeException("Error getting user: " + e.getMessage());
+            log.error("Error obteniendo usuario por ID: {}", e.getMessage(), e);
+            throw new RuntimeException("Error obteniendo usuario: " + e.getMessage());
         }
     }
 
     /**
-     * Search users by username
-     * 
-     * @param username Username to search
-     * @return List of matching users
+     * Buscar usuarios por nombre de usuario
      */
     public List<UserRepresentation> searchUsersByUsername(String username) {
         try {
@@ -283,12 +246,10 @@ public class KeycloakUserService {
             return usersResource.search(username, null, null, null, 0, 100);
 
         } catch (Exception e) {
-            log.error("Error searching users: {}", e.getMessage(), e);
-            throw new RuntimeException("Error searching users: " + e.getMessage());
+            log.error("Error buscando usuarios: {}", e.getMessage(), e);
+            throw new RuntimeException("Error buscando usuarios: " + e.getMessage());
         }
     }
-
-    // ============ Private Methods ============
 
     private void setUserPassword(UsersResource usersResource, String userId, String password) {
         CredentialRepresentation credential = new CredentialRepresentation();
@@ -297,7 +258,7 @@ public class KeycloakUserService {
         credential.setTemporary(false);
 
         usersResource.get(userId).resetPassword(credential);
-        log.info("Password set for user: {}", userId);
+        log.info("Contraseña establecida para el usuario: {}", userId);
     }
 
     private String extractUserIdFromLocation(String locationPath) {

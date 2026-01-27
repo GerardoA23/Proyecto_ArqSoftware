@@ -38,6 +38,11 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "Encryptor:         http://localhost:8084" -ForegroundColor White
     Write-Host "MinIO Uploader:    http://localhost:8085" -ForegroundColor White
     Write-Host ""
+    Write-Host "=====================================" -ForegroundColor Cyan
+    Write-Host " Aplicación Frontend" -ForegroundColor Cyan
+    Write-Host "=====================================" -ForegroundColor Cyan
+    Write-Host "Frontend Web:      http://localhost:3000" -ForegroundColor White
+    Write-Host ""
     Write-Host "► Esperando inicialización (60s)..." -ForegroundColor Yellow
     Start-Sleep -Seconds 60
     

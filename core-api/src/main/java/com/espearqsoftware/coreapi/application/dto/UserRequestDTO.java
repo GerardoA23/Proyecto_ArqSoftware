@@ -14,16 +14,16 @@ import lombok.NoArgsConstructor;
 @Builder
 public class UserRequestDTO {
 
-    @NotBlank(message = "Username is required")
-    @Size(min = 3, max = 100, message = "Username must be between 3 and 100 characters")
+    @NotBlank(message = "Nombre de usuario es obligatorio")
+    @Size(min = 3, max = 100, message = "Nombre de usuario debe tener entre 3 y 100 caracteres")
     private String username;
 
-    @NotBlank(message = "Email is required")
-    @Email(message = "Email must be valid")
+    @NotBlank(message = "Correo electrónico es obligatorio")
+    @Email(message = "Correo electrónico debe ser válido")
     private String email;
 
-    @NotBlank(message = "Password is required")
-    @Size(min = 6, message = "Password must be at least 6 characters")
+    @NotBlank(message = "Contraseña es obligatoria")
+    @Size(min = 6, message = "Contraseña debe tener al menos 6 caracteres")
     private String password;
 
     private String firstName;

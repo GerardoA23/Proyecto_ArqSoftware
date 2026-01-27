@@ -10,36 +10,26 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class RabbitMQConfig {
-
-    // ============ Constants ============
     
-    // Exchange
     public static final String FILE_EXCHANGE = "file.events";
     public static final String FILE_DLX_EXCHANGE = "file.dlx";
     
-    // Pipeline Queues
     public static final String FILE_PROCESSING_QUEUE = "file.processing.queue";
     public static final String FILE_HASH_QUEUE = "file.hash.queue";
     public static final String FILE_ENCRYPTION_QUEUE = "file.encryption.queue";
     public static final String FILE_STORAGE_QUEUE = "file.storage.queue";
     public static final String FILE_NOTIFICATIONS_QUEUE = "file.notifications.queue";
     
-    // Dead Letter Queues
     public static final String FILE_PROCESSING_DLQ = "file.processing.dlq";
     public static final String FILE_HASH_DLQ = "file.hash.dlq";
     public static final String FILE_ENCRYPTION_DLQ = "file.encryption.dlq";
     public static final String FILE_STORAGE_DLQ = "file.storage.dlq";
     
-    // Routing Keys
     public static final String FILE_PROCESSING_ROUTING_KEY = "file.processing";
     public static final String FILE_HASH_ROUTING_KEY = "file.hash";
     public static final String FILE_ENCRYPTION_ROUTING_KEY = "file.encryption";
     public static final String FILE_STORAGE_ROUTING_KEY = "file.storage";
     public static final String FILE_NOTIFICATIONS_ROUTING_KEY = "file.notifications";
-
-    // ============ Exchanges ============
-
-    // ============ Exchanges ============
 
     @Bean
     public TopicExchange fileExchange() {
@@ -50,8 +40,6 @@ public class RabbitMQConfig {
     public DirectExchange deadLetterExchange() {
         return new DirectExchange(FILE_DLX_EXCHANGE);
     }
-
-    // ============ Pipeline Queues with DLQ ============
     
     @Bean
     public Queue fileProcessingQueue() {
@@ -91,8 +79,6 @@ public class RabbitMQConfig {
                 .build();
     }
     
-    // ============ Dead Letter Queues ============
-    
     @Bean
     public Queue fileProcessingDLQ() {
         return QueueBuilder.durable(FILE_PROCESSING_DLQ).build();
@@ -112,10 +98,6 @@ public class RabbitMQConfig {
     public Queue fileStorageDLQ() {
         return QueueBuilder.durable(FILE_STORAGE_DLQ).build();
     }
-
-    // ============ Bindings - Pipeline Queues ============
-
-    // ============ Bindings - Pipeline Queues ============
 
     @Bean
     public Binding fileProcessingBinding() {
@@ -157,8 +139,6 @@ public class RabbitMQConfig {
                 .with(FILE_NOTIFICATIONS_ROUTING_KEY);
     }
     
-    // ============ Bindings - Dead Letter Queues ============
-    
     @Bean
     public Binding fileProcessingDLQBinding() {
         return BindingBuilder
@@ -191,14 +171,10 @@ public class RabbitMQConfig {
                 .with(FILE_STORAGE_DLQ);
     }
 
-    // ============ Message Converter ============
-
     @Bean
     public MessageConverter messageConverter() {
         return new Jackson2JsonMessageConverter();
     }
-
-    // ============ RabbitTemplate ============
 
     @Bean
     public RabbitTemplate rabbitTemplate(ConnectionFactory connectionFactory) {

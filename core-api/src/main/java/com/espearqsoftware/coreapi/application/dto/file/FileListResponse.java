@@ -18,4 +18,5 @@ public class FileListResponse {
     private String status;
     private String uploadDate;
     private String description;
+    private String hash;
 }

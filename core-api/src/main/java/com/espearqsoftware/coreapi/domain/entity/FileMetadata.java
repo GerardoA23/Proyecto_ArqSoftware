@@ -22,7 +22,7 @@ public class FileMetadata {
     @Id
     private String id;
 
-    private String fileId; // Reference to PostgreSQL FileEntity
+    private String fileId;
     
     private String fileName;
     
@@ -38,17 +38,12 @@ public class FileMetadata {
     
     private String uploadedBy;
     
-    // ============ Extracted Metadata ============
-    
     private Map<String, Object> customMetadata;
     
-    // Image metadata (EXIF)
     private ImageMetadata imageMetadata;
     
-    // Document metadata (PDF, DOCX)
     private DocumentMetadata documentMetadata;
     
-    // Video metadata
     private VideoMetadata videoMetadata;
     
     @CreatedDate
@@ -58,8 +53,6 @@ public class FileMetadata {
     private LocalDateTime updatedAt;
     
     private LocalDateTime extractedAt;
-    
-    // ============ Nested Classes ============
     
     @Data
     @Builder

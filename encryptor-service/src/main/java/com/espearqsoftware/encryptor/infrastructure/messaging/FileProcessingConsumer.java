@@ -40,4 +40,29 @@ public class FileProcessingConsumer {
             throw new RuntimeException("Failed to encrypt file", e);
         }
     }
+
+    /**
+     * Consumer para desencriptar archivos
+     */
+    @RabbitListener(queues = "file.decryption.queue")
+    public void processDecryption(FileProcessingMessage message) {
+        log.info("Received file for decryption: fileId={}, filename={}",
+                message.getFileId(), message.getFilename());
+
+        try {
+            byte[] decryptedData = encryptionService.decryptFile(message);
+
+            message.setStage("DECRYPTED");
+            message.setOriginalFileData(decryptedData);
+            message.setEncryptedFileData(null);
+            rabbitTemplate.convertAndSend(FILE_EXCHANGE, "file.decrypted", message);
+
+            log.info("Decryption completed: fileId={}", message.getFileId());
+
+        } catch (Exception e) {
+            log.error("Decryption failed: fileId={}, error={}",
+                    message.getFileId(), e.getMessage(), e);
+            throw new RuntimeException("Failed to decrypt file", e);
+        }
+    }
 }

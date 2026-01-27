@@ -13,8 +13,6 @@ import java.util.Optional;
 @Repository
 public interface FileProcessingLogRepository extends JpaRepository<FileProcessingLog, String> {
 
-    // ============ Find Methods ============
-
     List<FileProcessingLog> findByFileIdOrderByCreatedAtDesc(String fileId);
 
     List<FileProcessingLog> findByFileIdAndStage(String fileId, String stage);
@@ -25,8 +23,6 @@ public interface FileProcessingLogRepository extends JpaRepository<FileProcessin
 
     @Query("SELECT f FROM FileProcessingLog f WHERE f.fileId = :fileId AND f.status = :status ORDER BY f.createdAt DESC")
     List<FileProcessingLog> findByFileIdAndStatus(@Param("fileId") String fileId, @Param("status") ProcessingStatus status);
-
-    // ============ Statistics ============
 
     @Query("SELECT COUNT(f) FROM FileProcessingLog f WHERE f.fileId = :fileId AND f.status = 'FAILED'")
     long countFailedAttempts(@Param("fileId") String fileId);

@@ -16,8 +16,6 @@ import java.util.Map;
 
 /**
  * Controlador REST para documentar los endpoints WebSocket en Swagger.
- * NOTA: Este controlador NO implementa operaciones reales.
- * Los endpoints WebSocket reales están en FileWebSocketController.
  */
 @RestController
 @RequestMapping("/api/v1/websocket-doc")
@@ -25,10 +23,8 @@ import java.util.Map;
         "Conectar via WebSocket a: ws://localhost:8081/ws usando STOMP protocol.")
 public class WebSocketDocController {
 
-    // ============ WebSocket Documentation ============
-
     @Operation(
-            summary = "📤 Upload File via WebSocket",
+            summary = "Subir archivo via WebSocket",
             description = """
                     **WebSocket Endpoint:** `/app/file/upload`
                     
@@ -76,7 +72,7 @@ public class WebSocketDocController {
     }
 
     @Operation(
-            summary = "📋 List User Files via WebSocket",
+            summary = "Listar archivos via WebSocket",
             description = """
                     **WebSocket Endpoint:** `/app/file/list`
                     
@@ -117,7 +113,7 @@ public class WebSocketDocController {
     }
 
     @Operation(
-            summary = "📊 Get File Statistics via WebSocket",
+            summary = "Obtener estadísticas de archivos via WebSocket",
             description = """
                     **WebSocket Endpoint:** `/app/file/stats`
                     
@@ -151,7 +147,7 @@ public class WebSocketDocController {
     }
 
     @Operation(
-            summary = "🔌 WebSocket Connection Info",
+            summary = "Información de conexión WebSocket",
             description = """
                     **Información de Conexión WebSocket**
                     

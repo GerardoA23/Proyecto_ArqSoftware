@@ -8,21 +8,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Keycloak Admin Client Configuration
- * 
- * This configuration creates a Keycloak admin client bean that can be used
- * to interact with Keycloak Admin REST API for user management, role management, etc.
- * 
- * The admin client authenticates using service account credentials (client credentials grant)
- * or admin username/password.
- */
 @Configuration
 @ConfigurationProperties(prefix = "keycloak.admin")
 @Data
 public class KeycloakAdminConfig {
-
-    // ============ Properties ============
     
     private String serverUrl;
     private String realm;
@@ -31,15 +20,8 @@ public class KeycloakAdminConfig {
     private String username;
     private String password;
 
-    // ============ Bean Configuration ============
-
     /**
-     * Creates Keycloak admin client bean
-     * 
-     * This bean is used by KeycloakUserService to perform administrative operations
-     * like creating users, assigning roles, etc.
-     * 
-     * @return Keycloak admin client instance
+     * Crea y configura el cliente de administración de Keycloak
      */
     @Bean
     public Keycloak keycloakAdminClient() {

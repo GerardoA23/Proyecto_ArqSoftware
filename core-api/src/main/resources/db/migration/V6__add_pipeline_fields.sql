@@ -25,24 +25,34 @@ CREATE TABLE IF NOT EXISTS file_processing_logs (
 );
 
 -- Create indexes for file_processing_logs
-CREATE INDEX IF NOT EXISTS idx_file_id ON file_processing_logs(file_id);
-CREATE INDEX IF NOT EXISTS idx_stage ON file_processing_logs(stage);
-CREATE INDEX IF NOT EXISTS idx_status ON file_processing_logs(status);
-CREATE INDEX IF NOT EXISTS idx_created_at ON file_processing_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_fpl_file_id ON file_processing_logs(file_id);
+CREATE INDEX IF NOT EXISTS idx_fpl_stage ON file_processing_logs(stage);
+CREATE INDEX IF NOT EXISTS idx_fpl_status ON file_processing_logs(status);
+CREATE INDEX IF NOT EXISTS idx_fpl_created_at ON file_processing_logs(created_at);
 
--- Add foreign key constraint (only if not exists)
-DO $$ 
+-- Add foreign key constraint (only if table exists and constraint doesn't exist)
+DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_constraint 
-        WHERE conname = 'fk_file_processing_logs_file_id'
-    ) THEN
-        ALTER TABLE file_processing_logs
-            ADD CONSTRAINT fk_file_processing_logs_file_id
-            FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE;
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'file_processing_logs') THEN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.table_constraints 
+                      WHERE constraint_name = 'fk_file_processing_logs_file_id') THEN
+            ALTER TABLE file_processing_logs
+                ADD CONSTRAINT fk_file_processing_logs_file_id
+                FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE CASCADE;
+        END IF;
     END IF;
 END $$;
 
--- Add comment to describe the pipeline stages
-COMMENT ON COLUMN files.current_pipeline_stage IS 'Current stage: METADATA_EXTRACTION, HASH_GENERATION, ENCRYPTION, STORAGE, COMPLETED, FAILED';
-COMMENT ON COLUMN file_processing_logs.stage IS 'Pipeline stage: METADATA_EXTRACTION, HASH_GENERATION, ENCRYPTION, STORAGE';
+-- Add comment to describe the pipeline stages (safely)
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns 
+               WHERE table_name = 'files' AND column_name = 'current_pipeline_stage') THEN
+        EXECUTE 'COMMENT ON COLUMN files.current_pipeline_stage IS ''Current stage: METADATA_EXTRACTION, HASH_GENERATION, ENCRYPTION, STORAGE, COMPLETED, FAILED''';
+    END IF;
+    
+    IF EXISTS (SELECT 1 FROM information_schema.columns 
+               WHERE table_name = 'file_processing_logs' AND column_name = 'stage') THEN
+        EXECUTE 'COMMENT ON COLUMN file_processing_logs.stage IS ''Pipeline stage: METADATA_EXTRACTION, HASH_GENERATION, ENCRYPTION, STORAGE''';
+    END IF;
+END $$;

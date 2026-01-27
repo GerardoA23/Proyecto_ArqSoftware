@@ -25,7 +25,7 @@ public class FileProcessingLog {
     private String fileId;
 
     @Column(name = "stage", nullable = false, length = 50)
-    private String stage; // METADATA_EXTRACTION, HASH_GENERATION, ENCRYPTION, STORAGE
+    private String stage;
 
     @Column(name = "status", nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
@@ -50,7 +50,6 @@ public class FileProcessingLog {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
-    // ============ Lifecycle ============
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
@@ -58,7 +57,6 @@ public class FileProcessingLog {
         }
     }
 
-    // ============ Business Methods ============
     public void markAsCompleted(String message) {
         this.status = ProcessingStatus.SUCCESS;
         this.message = message;

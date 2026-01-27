@@ -21,12 +21,10 @@ public class FileProcessingMessage {
     private Integer retryCount;
     private LocalDateTime timestamp;
     
-    // For encryption stage
     private byte[] originalFileData;
     private byte[] encryptedFileData;
     private String encryptedAesKey;
     
-    // For storage stage
     private String originalMinioPath;
     private String encryptedMinioPath;
 }

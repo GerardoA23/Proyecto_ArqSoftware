@@ -6,9 +6,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Login Response DTO
- * 
- * Contains authentication access token
+ * Respuesta de inicio de sesión DTO
  */
 @Data
 @Builder

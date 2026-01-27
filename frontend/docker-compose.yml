@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api}
+        VITE_WS_URL: ${VITE_WS_URL:-ws://localhost:8080/ws}
+        VITE_APP_TITLE: ${VITE_APP_TITLE:-Sistema de Gestión de Archivos}
+        VITE_MAX_FILE_SIZE: ${VITE_MAX_FILE_SIZE:-104857600}
+    container_name: frontend-app
+    ports:
+      - "80:80"
+    restart: unless-stopped
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.example.description=Frontend Vue 3 + Vuetify"
+      - "com.example.service=frontend"
+
+networks:
+  app-network:
+    driver: bridge

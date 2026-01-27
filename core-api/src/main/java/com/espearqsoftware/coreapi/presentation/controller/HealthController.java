@@ -18,7 +18,6 @@ public class HealthController {
 
     @GetMapping
     public ResponseEntity<Map<String, String>> health() {
-        log.debug("Health check endpoint called");
         Map<String, String> response = new HashMap<>();
         response.put("status", "UP");
         response.put("service", "core-api");

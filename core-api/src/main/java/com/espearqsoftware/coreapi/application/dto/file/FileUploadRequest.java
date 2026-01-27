@@ -14,20 +14,20 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class FileUploadRequest {
 
-    @NotBlank(message = "Filename is required")
-    @Size(max = 255, message = "Filename max 255 characters")
+    @NotBlank(message = "Nombre de archivo es obligatorio")
+    @Size(max = 255, message = "Nombre de archivo máximo 255 caracteres")
     private String filename;
 
-    @NotBlank(message = "Content type is required")
-    @Size(max = 100, message = "Content type max 100 characters")
+    @NotBlank(message = "Tipo de contenido es obligatorio")
+    @Size(max = 100, message = "Tipo de contenido máximo 100 caracteres")
     private String contentType;
 
-    @NotNull(message = "File data is required")
+    @NotNull(message = "Los datos del archivo son obligatorios")
     private String fileDataBase64;
 
-    @Size(max = 500, message = "Description max 500 characters")
+    @Size(max = 500, message = "Descripción máximo 500 caracteres")
     private String description;
 
-    @Size(max = 500, message = "Tags max 500 characters")
+    @Size(max = 500, message = "Etiquetas máximo 500 caracteres")
     private String tags;
 }

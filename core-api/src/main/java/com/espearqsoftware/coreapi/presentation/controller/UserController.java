@@ -3,6 +3,7 @@ package com.espearqsoftware.coreapi.presentation.controller;
 import com.espearqsoftware.coreapi.application.dto.UserRequestDTO;
 import com.espearqsoftware.coreapi.application.dto.UserResponseDTO;
 import com.espearqsoftware.coreapi.application.service.UserService;
+import com.espearqsoftware.coreapi.infrastructure.security.UserContextService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -17,17 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * User Management Controller
- * 
- * Handles user management endpoints (all protected):
- * - GET /api/users - List all users (ADMIN only)
- * - GET /api/users/{id} - Get user by ID
- * - PUT /api/users/{id} - Update user
- * - DELETE /api/users/{id} - Delete user (ADMIN only)
- * - POST /api/users/{id}/roles - Assign roles (ADMIN only)
- * - GET /api/users/{id}/roles - Get user roles
- * 
- * Note: User registration is handled by AuthController at /api/auth/register
+ * Controlador de gestión de usuarios
  */
 @RestController
 @RequestMapping("/api/users")
@@ -37,91 +28,63 @@ import java.util.UUID;
 public class UserController {
 
     private final UserService userService;
+    private final UserContextService userContextService;
 
     /**
-     * Get all users
-     * 
-     * Admin only endpoint
-     * 
-     * @return List of all users
+     * Obtener todos los usuarios
      */
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "List all users", description = "Get all users (Admin only)")
+    @Operation(summary = "Listar todos los usuarios", description = "Obtener todos los usuarios (Solo Admin)")
     public ResponseEntity<List<UserResponseDTO>> getAllUsers() {
-        log.info("REST request to get all users");
         List<UserResponseDTO> response = userService.getAllUsers();
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Get user by ID
-     * 
-     * @param id User UUID
-     * @return User data
+     * Obtener usuario por ID
      */
     @GetMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Get user by ID", description = "Retrieve user information by UUID")
+    @Operation(summary = "Obtener usuario por ID", description = "Recuperar información del usuario por UUID")
     public ResponseEntity<UserResponseDTO> getUserById(@PathVariable UUID id) {
-        log.info("REST request to get user by ID: {}", id);
         UserResponseDTO response = userService.getUserById(id);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Update user
-     * 
-     * @param id User UUID
-     * @param request Updated user data
-     * @return Updated user response
+     * Actualizar usuario
      */
     @PutMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Update user", description = "Update user information")
+    @Operation(summary = "Actualizar usuario", description = "Actualizar información del usuario")
     public ResponseEntity<UserResponseDTO> updateUser(
             @PathVariable UUID id,
             @Valid @RequestBody UserRequestDTO request) {
-        log.info("REST request to update user with ID: {}", id);
         UserResponseDTO response = userService.updateUser(id, request);
         return ResponseEntity.ok(response);
     }
 
     /**
-     * Delete user
-     * 
-     * Admin only endpoint
-     * Deletes user from both Keycloak and PostgreSQL
-     * 
-     * @param id User UUID
-     * @return No content
+     * Eliminar usuario
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Delete user", description = "Delete user (Admin only)")
+    @Operation(summary = "Eliminar usuario", description = "Eliminar usuario (Solo Admin)")
     public ResponseEntity<Void> deleteUser(@PathVariable UUID id) {
-        log.info("REST request to delete user with ID: {}", id);
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
 
     /**
-     * Assign roles to user
-     * 
-     * Admin only endpoint
-     * Assigns roles in Keycloak
-     * 
-     * @param id User UUID
-     * @param request Map with "roles" key containing list of role names
-     * @return Success message
+     * Asignar roles a usuario
      */
     @PostMapping("/{id}/roles")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Assign roles", description = "Assign roles to user (Admin only)")
+    @Operation(summary = "Asignar roles", description = "Asignar roles a usuario (Solo Admin)")
     public ResponseEntity<Map<String, String>> assignRoles(
             @PathVariable UUID id,
             @RequestBody Map<String, List<String>> request) {
-        log.info("REST request to assign roles to user: {}", id);
         
         List<String> roles = request.get("roles");
         if (roles == null || roles.isEmpty()) {
@@ -138,22 +101,49 @@ public class UserController {
     }
 
     /**
-     * Get user roles
-     * 
-     * Returns roles from Keycloak
-     * 
-     * @param id User UUID
-     * @return List of role names
+     * Obtener roles de usuario
      */
     @GetMapping("/{id}/roles")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Get user roles", description = "Get roles assigned to user")
+    @Operation(summary = "Obtener roles de usuario", description = "Obtener roles asignados a usuario")
     public ResponseEntity<Map<String, Object>> getUserRoles(@PathVariable UUID id) {
-        log.info("REST request to get roles for user: {}", id);
         List<String> roles = userService.getUserRoles(id);
         return ResponseEntity.ok(Map.of(
                 "userId", id.toString(),
                 "roles", roles
         ));
+    }
+
+    /**
+     * Lista de usuarios disponibles para compartir archivos
+     */
+    @GetMapping("/available")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Lista de usuarios disponibles para compartir", description = "Obtener lista de usuarios para compartir archivos")
+    public ResponseEntity<List<Map<String, String>>> getAvailableUsers() {
+
+        String currentUsername = userContextService.getUsername();
+        
+        List<UserResponseDTO> allUsers = userService.getAllUsers();
+        
+        List<Map<String, String>> availableUsers = allUsers.stream()
+                .filter(user -> {
+                    String userUsername = user.getUsername();
+                    boolean isCurrentUser = userUsername != null && userUsername.equalsIgnoreCase(currentUsername);
+                    if (isCurrentUser) {
+                        log.info("Filtering out current user: {}", userUsername);
+                    }
+                    return !isCurrentUser;
+                })
+                .map(user -> Map.of(
+                        "username", user.getUsername(),
+                        "email", user.getEmail() != null ? user.getEmail() : "",
+                        "firstName", user.getFirstName() != null ? user.getFirstName() : "",
+                        "lastName", user.getLastName() != null ? user.getLastName() : ""
+                ))
+                .toList();
+    
+        availableUsers.forEach(user -> log.info("  - {}", user.get("username")));
+        return ResponseEntity.ok(availableUsers);
     }
 }

@@ -26,16 +26,14 @@ import java.util.Map;
 @Slf4j
 public class GlobalFileExceptionHandler {
 
-    // ============ REST Exception Handlers ============
-
     @ExceptionHandler(FileNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleFileNotFoundException(FileNotFoundException ex) {
-        log.error("File not found: {}", ex.getMessage());
+        log.error("Archivo no encontrado: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.NOT_FOUND.value())
-                .error("Not Found")
+                .error("No Encontrado")
                 .message(ex.getMessage())
                 .errorCode(ex.getErrorCode())
                 .build();
@@ -45,12 +43,12 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(InvalidFileException.class)
     public ResponseEntity<ErrorResponse> handleInvalidFileException(InvalidFileException ex) {
-        log.error("Invalid file: {}", ex.getMessage());
+        log.error("Archivo inválido: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.BAD_REQUEST.value())
-                .error("Bad Request")
+                .error("Solicitud Incorrecta")
                 .message(ex.getMessage())
                 .errorCode(ex.getErrorCode())
                 .build();
@@ -60,7 +58,7 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(FileSizeLimitExceededException.class)
     public ResponseEntity<ErrorResponse> handleFileSizeLimitExceededException(FileSizeLimitExceededException ex) {
-        log.error("File size limit exceeded: {}", ex.getMessage());
+        log.error("Límite de tamaño de archivo excedido: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
@@ -75,12 +73,12 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(FileException.class)
     public ResponseEntity<ErrorResponse> handleFileException(FileException ex) {
-        log.error("File error: {}", ex.getMessage());
+        log.error("Error de archivo: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                .error("Internal Server Error")
+                .error("Error Interno del Servidor")
                 .message(ex.getMessage())
                 .errorCode(ex.getErrorCode())
                 .build();
@@ -88,17 +86,15 @@ public class GlobalFileExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
     }
 
-    // ============ Authentication & Authorization Exception Handlers ============
-
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleBadCredentialsException(BadCredentialsException ex) {
-        log.error("Bad credentials: {}", ex.getMessage());
+        log.error("Credenciales incorrectas: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.UNAUTHORIZED.value())
-                .error("Unauthorized")
-                .message("Invalid username or password. Please check your credentials and try again.")
+                .error("No Autorizado")
+                .message("Nombre de usuario o contraseña inválidos. Por favor, verifique sus credenciales e intente nuevamente.")
                 .errorCode("AUTH_001")
                 .build();
 
@@ -107,13 +103,13 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(InsufficientAuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientAuthenticationException(InsufficientAuthenticationException ex) {
-        log.error("Insufficient authentication: {}", ex.getMessage());
+        log.error("Autenticación insuficiente: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.UNAUTHORIZED.value())
-                .error("Unauthorized")
-                .message("Authentication required. Please provide a valid JWT token in the Authorization header.")
+                .error("No Autorizado")
+                .message("Autenticación requerida. Por favor, proporcione un token JWT válido en el encabezado Authorization.")
                 .errorCode("AUTH_002")
                 .build();
 
@@ -122,8 +118,7 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException ex) {
-        log.error("Authentication error: {}", ex.getMessage());
-
+        log.error("Error de autenticación: {}", ex.getMessage());
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.UNAUTHORIZED.value())
@@ -137,24 +132,23 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(AccessDeniedException ex) {
-        log.error("Access denied: {}", ex.getMessage());
+        log.error("Acceso denegado: {}", ex.getMessage());
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.FORBIDDEN.value())
-                .error("Forbidden")
-                .message("Access denied. You don't have permission to access this resource.")
+                .error("Prohibido")
+                .message("Acceso denegado. No tiene permiso para acceder a este recurso.")
                 .errorCode("AUTH_004")
                 .build();
 
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
     }
 
-    // ============ Validation Exception Handlers ============
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex) {
-        log.error("Validation error: {}", ex.getMessage());
+        log.error("Error de validación: {}", ex.getMessage());
 
         Map<String, String> validationErrors = new HashMap<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {
@@ -166,8 +160,8 @@ public class GlobalFileExceptionHandler {
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.BAD_REQUEST.value())
-                .error("Validation Failed")
-                .message("Invalid request parameters")
+                .error("Validación fallida")
+                .message("Parámetros de solicitud inválidos")
                 .errorCode("VALIDATION_ERROR")
                 .validationErrors(validationErrors)
                 .build();
@@ -177,20 +171,18 @@ public class GlobalFileExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(Exception ex) {
-        log.error("Unexpected error: {}", ex.getMessage(), ex);
+        log.error("Error inesperado: {}", ex.getMessage(), ex);
 
         ErrorResponse error = ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
                 .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                .error("Internal Server Error")
-                .message("An unexpected error occurred")
+                .error("Error Interno del Servidor")
+                .message("Ocurrió un error inesperado")
                 .errorCode("INTERNAL_ERROR")
                 .build();
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(error);
     }
-
-    // ============ WebSocket Exception Handlers ============
 
     @MessageExceptionHandler
     @SendToUser("/queue/errors")
